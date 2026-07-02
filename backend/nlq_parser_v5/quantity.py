@@ -35,7 +35,7 @@ def _extract_quantity(
 
     # 2) Block numbers part of timeframe/date fragments
     tf_num_spans: List[Tuple[int, int]] = []
-    tf_re = re.compile(r"(?:\bמ-?)?(?P<num>\d{1,3})\s*(?:־)?(?P<unit>שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|שנה|שנים)\s*(?:האחרון|האחרונה|האחרונים)?")
+    tf_re = re.compile(r"(?:\bמ-?)?(?P<num>\d{1,3})\s*(?:־)?(?:ה)?(?P<unit>שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|רבעון|רבעונים|שנה|שנים)\s*(?:האחרון|האחרונה|האחרונים|האחרונות)?")
     for m in tf_re.finditer(norm):
         tf_num_spans.append(m.span("num"))
 

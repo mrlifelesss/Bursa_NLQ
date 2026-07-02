@@ -1,30 +1,20 @@
 from pathlib import Path
 import os
-import sys, logging
-from fastapi import FastAPI, HTTPException, Query, Response
+import sys
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Any, Dict, Iterable, List, Literal, Optional, Tuple
 from decimal import Decimal
 from copy import deepcopy
 from datetime import date, datetime
-from functools import lru_cache
 import re, unicodedata
 import json
-from mangum import Mangum
-from botocore.exceptions import ClientError
 
 try:
     import boto3  # noqa: F401
 except ImportError:
     raise HTTPException(status_code=500, detail="boto3 is not installed. pip install boto3")
-
-try:
-    import requests  # noqa: F401
-    from requests import RequestException
-except ImportError:
-    requests = None  # type: ignore[assignment]
-    RequestException = Exception  # type: ignore[assignment]
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -38,8 +28,8 @@ from nlq_parser_v5 import (
     build_single_query_string,
     BuiltQuery,
 )
+from nlq_parser_v5.text_utils import _load_aliases_from_json
 
-log = logging.getLogger(__name__)
 
 def _build_alias_lookup(alias_map: Dict[str, List[str]]) -> List[Tuple[str, str]]:
     """Flatten {canonical: [aliases]} into [(alias, canonical)], dedup on normalized alias."""
@@ -128,167 +118,23 @@ def _suggest_from_lookup(lookup: List[Tuple[str, str]], term: str, limit: int) -
 
 #Run as uvicorn scripts.server:app --reload --port 8000
 #  
-PACKAGE_DIR = SCRIPT_DIR / "nlq_parser_v5"
-
-@lru_cache(maxsize=1)
-def load_aliases() -> Tuple[Dict[str, List[str]], Dict[str, List[str]]]:
-    from nlq_parser_v5.text_utils import _load_aliases_from_json
-    try:
-        company = _load_aliases_from_json(PACKAGE_DIR / "company_aliases.json")
-        report  = _load_aliases_from_json(PACKAGE_DIR / "announcement_aliases.json")
-        return company, report
-    except Exception as e:
-        log.exception("Alias load failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Failed to load aliases: {e}")
-
-@lru_cache(maxsize=1)
-def load_alias_lookups() -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]]]:
-    company_aliases, report_aliases = load_aliases()
-    return _build_alias_lookup(company_aliases), _build_alias_lookup(report_aliases)
+# Load aliases exactly like your Streamlit app
+package_dir = SCRIPT_DIR / "nlq_parser_v5"
+try:
+    company_aliases = _load_aliases_from_json(package_dir / "company_aliases.json")
+    report_aliases  = _load_aliases_from_json(package_dir / "announcement_aliases.json")
+    _company_alias_lookup = _build_alias_lookup(company_aliases)
+    _report_alias_lookup = _build_alias_lookup(report_aliases)
+except Exception as e:
+    raise HTTPException(status_code=500, detail=f"Failed to load aliases: {e}")
 
 app = FastAPI()
-ALLOWED_ORIGINS = ["https://main.dfwhu4l3em50s.amplifyapp.com"]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["GET","POST","OPTIONS"],
-    allow_headers=["*"],          # match API GW for safety
-    allow_credentials=False,
-)
-
-@app.options("/{path:path}")
-def cors_preflight(path: str):
-    return Response(
-        status_code=204,
-        headers={
-            "Access-Control-Allow-Origin": ALLOWED_ORIGINS[0],
-            "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-            "Access-Control-Allow-Headers": "*",
-            "Access-Control-Max-Age": "600",
-        },
-    )
-
-@app.get("/health")
-def health():
-    return {"ok": True}
-
-handler = Mangum(app)  # THis is what lambda is looking for
-
-DEFAULT_API_URL_PARAMETER = "/myapp/api/url"
-DEFAULT_API_KEY_PARAMETER = "/myapp/api/key"
-
-_api_url_param_env = os.getenv("EXTERNAL_API_URL_PARAMETER")
-if _api_url_param_env:
-    API_URL_PARAMETER_NAME = _api_url_param_env.strip() or DEFAULT_API_URL_PARAMETER
-else:
-    API_URL_PARAMETER_NAME = DEFAULT_API_URL_PARAMETER
-
-_api_key_param_env = os.getenv("EXTERNAL_API_KEY_PARAMETER")
-if _api_key_param_env is None:
-    API_KEY_PARAMETER_NAME = DEFAULT_API_KEY_PARAMETER
-else:
-    API_KEY_PARAMETER_NAME = _api_key_param_env.strip()
-
-try:
-    API_TIMEOUT_SECONDS = float(os.getenv("EXTERNAL_API_TIMEOUT_SECONDS", "10"))
-    if API_TIMEOUT_SECONDS <= 0:
-        API_TIMEOUT_SECONDS = 10.0
-except ValueError:
-    API_TIMEOUT_SECONDS = 10.0
-
-@lru_cache(maxsize=32)
-def _api_config_from_parameter_store(
-    url_parameter_name: str,
-    key_parameter_name: Optional[str],
-    profile_name: Optional[str],
-    region_name: Optional[str],
-) -> Tuple[str, Optional[str]]:
-    session = boto3.session.Session(profile_name=profile_name or None, region_name=region_name or None)
-    ssm = session.client("ssm")
-    try:
-        url_resp = ssm.get_parameter(Name=url_parameter_name)
-    except ClientError as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to load API url from Parameter Store: {_err_msg(exc)}") from exc
-
-    parameter_details = url_resp.get("Parameter") or {}
-    url_value = (parameter_details.get("Value") or "").strip()
-    if not url_value:
-        raise HTTPException(status_code=500, detail=f"Parameter {url_parameter_name} did not return a value.")
-
-    api_key_value: Optional[str] = None
-    resolved_key_name = (key_parameter_name or "").strip()
-    if resolved_key_name:
-        try:
-            key_resp = ssm.get_parameter(Name=resolved_key_name, WithDecryption=True)
-        except ClientError as exc:
-            raise HTTPException(status_code=500, detail=f"Failed to load API key from Parameter Store: {_err_msg(exc)}") from exc
-        key_details = key_resp.get("Parameter") or {}
-        api_key_value = key_details.get("Value")
-        if api_key_value is None:
-            raise HTTPException(status_code=500, detail=f"Parameter {resolved_key_name} did not return a value.")
-
-    return url_value, api_key_value
-
-def call_parameter_store_api(
-    payload: Dict[str, Any],
-    *,
-    url_parameter_name: Optional[str] = None,
-    key_parameter_name: Optional[str] = None,
-    aws_profile: Optional[str] = None,
-    aws_region: Optional[str] = None,
-    timeout_seconds: Optional[float] = None,
-    extra_headers: Optional[Dict[str, str]] = None,
-) -> Any:
-    if requests is None:
-        raise HTTPException(status_code=500, detail="requests is not installed. pip install requests")
-
-    resolved_url_name = (url_parameter_name or API_URL_PARAMETER_NAME).strip()
-    if not resolved_url_name:
-        raise HTTPException(status_code=500, detail="API URL parameter name is not configured.")
-
-    resolved_key_name = key_parameter_name
-    if resolved_key_name is None:
-        resolved_key_name = API_KEY_PARAMETER_NAME
-
-    resolved_key_name = (resolved_key_name or "").strip() or None
-
-    url_value, api_key_value = _api_config_from_parameter_store(
-        resolved_url_name,
-        resolved_key_name,
-        aws_profile,
-        aws_region,
-    )
-
-    headers: Dict[str, str] = {"Content-Type": "application/json"}
-    if extra_headers:
-        headers.update(extra_headers)
-
-    if api_key_value:
-        existing = {key.lower() for key in headers}
-        if "x-api-key" not in existing:
-            headers["x-api-key"] = api_key_value
-
-    effective_timeout = API_TIMEOUT_SECONDS if not timeout_seconds or timeout_seconds <= 0 else timeout_seconds
-
-    try:
-        response = requests.post(url_value, json=payload, headers=headers, timeout=effective_timeout)
-        response.raise_for_status()
-    except RequestException as exc:
-        raise HTTPException(status_code=502, detail=f"Failed to call downstream API: {exc}") from exc
-
-    try:
-        return response.json()
-    except ValueError:
-        return {"raw": response.text}
 
 def _company_name_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
-    company_lookup, _ = load_alias_lookups()
-    return _suggest_from_lookup(company_lookup, term, limit)
+    return _suggest_from_lookup(_company_alias_lookup, term, limit)
 
 def _report_type_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
-    _, report_lookup = load_alias_lookups()
-    return _suggest_from_lookup(report_lookup, term, limit)
+    return _suggest_from_lookup(_report_alias_lookup, term, limit)
 
 def _smart_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
     results: List[Dict[str, str]] = []
@@ -322,24 +168,6 @@ def _smart_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
                 break
     return results
 
-def _err_msg(e: Exception) -> str:
-    # boto3/ClientError has a rich response; fall back to str(e)
-    if isinstance(e, ClientError):
-        err = e.response.get("Error", {})
-        code = err.get("Code")
-        msg = err.get("Message")
-        return f"{code}: {msg}" if code and msg else (msg or str(e))
-    # Some boto3 errors are plain exceptions with .response dict
-    resp = getattr(e, "response", None) or {}
-    if isinstance(resp, dict):
-        err = resp.get("Error", {})
-        if isinstance(err, dict) and ("Code" in err or "Message" in err):
-            code = err.get("Code")
-            msg = err.get("Message")
-            return f"{code}: {msg}" if code and msg else (msg or str(e))
-    return str(e)
-
-
 @app.get("/company-suggestions")
 def company_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     term = (q or "").strip()
@@ -364,26 +192,14 @@ def smart_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     matches = _smart_suggestions(term, limit)
     return {"suggestions": matches}
 
-# Configure CORS origins (override via CORS_ALLOW_ORIGINS env)
-DEFAULT_CORS_ALLOW_ORIGINS = (
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://10.100.102.28:5173",
-    "https://main.dfwhu4l3em50s.amplifyapp.com",
+# Allow your React dev site
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173","http://10.100.102.28:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
-
-def _configured_cors_origins() -> List[str]:
-    raw = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
-    if not raw:
-        return list(DEFAULT_CORS_ALLOW_ORIGINS)
-    if raw == "*":
-        return ["*"]
-    origins = [origin.strip() for origin in raw.split(",")]
-    filtered = [origin for origin in origins if origin]
-    return filtered or list(DEFAULT_CORS_ALLOW_ORIGINS)
-
-CORS_ALLOW_ORIGINS = _configured_cors_origins()
-
 
 def _json_safe(value: Any) -> Any:
     """Convert Decimal and nested types to JSON-friendly values."""
@@ -452,6 +268,20 @@ def _filters_from_parse_result(parsed: QueryParseResult) -> Dict[str, Any]:
     return filters
 
 
+def _company_candidates_from_parse_result(parsed: QueryParseResult) -> List[Dict[str, Any]]:
+    """Group matched companies by the alias phrase that produced them.
+    Groups with more than one canonical are ambiguous mentions ('אשטרום') that
+    the UI should offer to disambiguate."""
+    by_phrase: Dict[str, List[str]] = {}
+    for canonical, phrase in (parsed.matched_company_aliases or {}).items():
+        by_phrase.setdefault(phrase, []).append(canonical)
+    return [
+        {'alias': phrase, 'candidates': sorted(canons)}
+        for phrase, canons in by_phrase.items()
+        if len(canons) > 1
+    ]
+
+
 def _diagnostics_from_parse_result(parsed: QueryParseResult) -> Dict[str, Any]:
     return {
         'confidence': parsed.confidence,
@@ -461,6 +291,7 @@ def _diagnostics_from_parse_result(parsed: QueryParseResult) -> Dict[str, Any]:
         'matchedReportAliases': parsed.matched_report_aliases,
         'heuristicsText': parsed.heuristics_understood_text,
         'finalText': parsed.final_understood_text,
+        'companyCandidates': _company_candidates_from_parse_result(parsed),
     }
 
 
@@ -523,8 +354,7 @@ def _map_item_to_data_item(item: Dict[str, Any], idx: int) -> Dict[str, Any]:
         or _coerce_str(item.get('company_name_en'))
         or 'Unknown'
     )
-    #raw_type = item.get('form_type') or item.get('formType') or item.get('events') or item.get('report_type')
-    raw_type = item.get('events') or item.get('report_type')
+    raw_type = item.get('form_type') or item.get('formType') or item.get('events') or item.get('report_type')
     if isinstance(raw_type, dict):
         raw_type = ', '.join(key for key, value in raw_type.items() if value)
     elif isinstance(raw_type, Iterable) and not isinstance(raw_type, (str, bytes)):
@@ -574,6 +404,10 @@ class QueryReq(BaseModel):
     auto_expand_aliases: bool = True
     force_absolute_timeframe: bool = True
     test_today: Optional[str] = None
+    # Disambiguation: when the previous response reported companyCandidates,
+    # the client re-queries with the chosen issuer(s) here; replaces the
+    # parsed companies without re-running disambiguation.
+    companies_override: Optional[List[str]] = None
 
     table_name: str = "CompanyDisclosuresHebrew"
     pk_attr: str = "issuerName"
@@ -609,12 +443,16 @@ class ParseBuildRunReq(RunReq):
     """Same fields as RunReq (inherits), so we can reuse validation & defaults."""
     pass
 
+@app.get("/health")
+def health():
+    return {"ok": True}
+
+
 @app.post("/parse")
 def parse(req: ParseReq):
     # mimic Streamlit env override
     if req.test_today:
         os.environ["NLQ_TEST_TODAY"] = req.test_today
-    company_aliases, report_aliases = load_aliases()
     result = parse_nlq(
         req.query,
         company_aliases,
@@ -628,7 +466,6 @@ def parse(req: ParseReq):
 def extract_filters(req: ParseReq):
     if req.test_today:
         os.environ["NLQ_TEST_TODAY"] = req.test_today
-    company_aliases, report_aliases = load_aliases()
     parsed = parse_nlq(
         req.query,
         company_aliases,
@@ -649,7 +486,6 @@ def build_queries(req: QueryReq):
         os.environ["NLQ_TEST_TODAY"] = req.test_today
 
     # 1) parse
-    company_aliases, report_aliases = load_aliases()
     parsed = parse_nlq(
         req.query,
         company_aliases,
@@ -695,7 +531,6 @@ def run_queries(req: RunReq):
         os.environ["NLQ_TEST_TODAY"] = req.test_today
 
     # 1) parse
-    company_aliases, report_aliases = load_aliases()
     parsed = parse_nlq(
         req.query,
         company_aliases,
@@ -703,6 +538,11 @@ def run_queries(req: RunReq):
         auto_expand_aliases=req.auto_expand_aliases,
         force_absolute_timeframe=req.force_absolute_timeframe,
     )
+
+    # 1b) client-side disambiguation: pin the chosen issuer(s)
+    if req.companies_override:
+        parsed.companies = [c for c in req.companies_override if c and c.strip()]
+        parsed.notes.append(f"companies:override_from_client:{parsed.companies}")
 
     # 2) build queries
     cfg = DynamoSchemaConfig(
@@ -722,8 +562,14 @@ def run_queries(req: RunReq):
         gsi_date_pk_value=req.gsi_date_pk_value,
     )
     built = build_dynamodb_queries(parsed, cfg) or []
+    rendered = build_single_query_string(parsed, cfg)
+    parsed_json = parsed.model_dump(mode="json")
     if not built:
-        return {"items": [], "fetched": 0, "note": "No queries built (missing entities or error)."}
+        return {
+            "items": [], "fetched": 0,
+            "parsed": parsed_json, "rendered_partiql": rendered,
+            "note": "No queries built (missing entities or error).",
+        }
 
     # 3) run them
 
@@ -786,25 +632,21 @@ def run_queries(req: RunReq):
                 break
 
     safe = _json_safe(all_items)
-    return {"items": safe, "fetched": len(safe)}
+    return {
+        "items": safe,
+        "fetched": len(safe),
+        "parsed": parsed_json,
+        "rendered_partiql": rendered,
+    }
 
 @app.post("/announcements")
 def announcements(req: AnnouncementsReq):
-    # ---- wrap the DynamoDB work so we see the true cause on 500
-    try:
-        run_result = run_queries(req)     # <- likely where DynamoDB is called
-    except Exception as e:
-        msg = _err_msg(e)
-        log.exception("announcements: run_queries failed: %s", msg)
-        # Surface the exact reason to help debug from the browser/CloudWatch
-        raise HTTPException(status_code=500, detail=msg)
-
+    run_result = run_queries(req)
     parsed_payload = run_result.get("parsed") or {}
     try:
         parsed = QueryParseResult.model_validate(parsed_payload)
     except Exception:
         parsed = QueryParseResult()
-
     items = run_result.get("items") or []
     mapped_items = [
         _map_item_to_data_item(item, idx)
@@ -827,7 +669,6 @@ def announcements(req: AnnouncementsReq):
 @app.post("/parse-build-run")
 def parse_build_run(req: ParseBuildRunReq):
     # 1) Parse (use your env override if you want to support test_today)
-    company_aliases, report_aliases = load_aliases()
     parsed = parse_nlq(
         req.query,
         company_aliases,

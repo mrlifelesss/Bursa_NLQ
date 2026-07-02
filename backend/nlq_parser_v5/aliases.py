@@ -130,8 +130,11 @@ def _find_aliases(
         if canonical in seen_canonicals:
             continue
         span = (start, end)
+        # A match strictly contained in a longer selected match is a fragment of
+        # it ('הנפקה' inside 'תוצאות הנפקה') — suppress even when overlaps are
+        # allowed. Identical spans (same phrase, several canonicals) still pass.
         is_sub_match = any(s[0] <= span[0] and s[1] >= span[1] and s != span for s in used_spans)
-        if is_sub_match and not allow_overlaps:
+        if is_sub_match:
             continue
         if (not allow_overlaps) and any(overlaps(span, s) for s in used_spans):
             continue

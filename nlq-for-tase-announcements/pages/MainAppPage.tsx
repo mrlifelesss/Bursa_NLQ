@@ -4,7 +4,7 @@ import { DataTable } from '../components/DataTable';
 import { Spinner } from '../components/Spinner';
 import { fetchAnnouncements } from '../services/geminiService';
 import { sampleData } from '../data/sampleData';
-import type { DataItem, FilterConfig, Diagnostics } from '../types';
+import type { CompanyCandidateGroup, DataItem, FilterConfig, Diagnostics } from '../types';
 import type { Language, Translation } from '../i18n/locales';
 
 interface MainAppPageProps {
@@ -28,6 +28,10 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
   const [isBackendResult, setIsBackendResult] = useState<boolean>(false);
   const [isProUser] = useState<boolean>(false); // Simulate user tier for now
   const [watchlist, setWatchlist] = useState<Set<string>>(new Set<string>());
+  const [candidateGroups, setCandidateGroups] = useState<CompanyCandidateGroup[]>([]);
+  const [selectedByAlias, setSelectedByAlias] = useState<Record<string, string | null>>({});
+  const [lastQuery, setLastQuery] = useState<string>('');
+  const [currentCompanies, setCurrentCompanies] = useState<string[]>([]);
 
   const handleToggleWatchlist = useCallback((companyName: string) => {
     setWatchlist((prev) => {
@@ -78,7 +82,52 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
     setDiagnostics(null);
     setError(null);
     setIsBackendResult(false);
+    setCandidateGroups([]);
+    setSelectedByAlias({});
+    setLastQuery('');
+    setCurrentCompanies([]);
   }, [applyFilters]);
+
+  const runQuery = useCallback(
+    async (query: string, overrides: Record<string, unknown> = {}) => {
+      setIsLoading(true);
+      setError(null);
+
+      try {
+        const { items, filters, diagnostics } = await fetchAnnouncements(query, overrides);
+        setDiagnostics(diagnostics);
+        setCandidateGroups(diagnostics.companyCandidates ?? []);
+        setCurrentCompanies(filters.companyNames ?? []);
+
+        if (items.length > 0) {
+          setFilteredData(items);
+          setIsBackendResult(true);
+          setError(diagnostics.error ?? null);
+          return;
+        }
+
+        setIsBackendResult(false);
+
+        if (hasActiveFilters(filters)) {
+          applyFilters(filters);
+        } else {
+          setFilteredData([]);
+        }
+
+        setError(diagnostics.error ?? t.main.noResults);
+      } catch (err) {
+        console.error('Error fetching announcements:', err);
+        setDiagnostics(null);
+        setIsBackendResult(false);
+        setFilteredData([]);
+        const message = err instanceof Error ? err.message : String(err);
+        setError(message || t.main.filterError);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [applyFilters, t],
+  );
 
   const handleSearch = async (query: string) => {
     const trimmed = query.trim();
@@ -86,41 +135,26 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
       resetToSample();
       return;
     }
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const { items, filters, diagnostics } = await fetchAnnouncements(trimmed);
-      setDiagnostics(diagnostics);
-
-      if (items.length > 0) {
-        setFilteredData(items);
-        setIsBackendResult(true);
-        setError(diagnostics.error ?? null);
-        return;
-      }
-
-      setIsBackendResult(false);
-
-      if (hasActiveFilters(filters)) {
-        applyFilters(filters);
-      } else {
-        setFilteredData([]);
-      }
-
-      setError(diagnostics.error ?? t.main.noResults);
-    } catch (err) {
-      console.error('Error fetching announcements:', err);
-      setDiagnostics(null);
-      setIsBackendResult(false);
-      setFilteredData([]);
-      const message = err instanceof Error ? err.message : String(err);
-      setError(message || t.main.filterError);
-    } finally {
-      setIsLoading(false);
-    }
+    setLastQuery(trimmed);
+    setSelectedByAlias({});
+    await runQuery(trimmed);
   };
+
+  const handleCandidatePick = useCallback(
+    async (group: CompanyCandidateGroup, candidate: string | null) => {
+      if (!lastQuery) return;
+      const nextSelected = { ...selectedByAlias, [group.alias]: candidate };
+      setSelectedByAlias(nextSelected);
+
+      // Rebuild the company list: outside this group keep whatever is current,
+      // inside it use the chosen issuer (or all candidates for "all").
+      const groupSet = new Set(group.candidates);
+      const others = currentCompanies.filter((name) => !groupSet.has(name));
+      const chosen = candidate ? [candidate] : group.candidates;
+      await runQuery(lastQuery, { companies_override: [...others, ...chosen] });
+    },
+    [lastQuery, selectedByAlias, currentCompanies, runQuery],
+  );
 
   useEffect(() => {
     resetToSample();
@@ -135,6 +169,51 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
 
       <main>
         <SearchBar onSearch={handleSearch} />
+
+        {!isLoading && candidateGroups.length > 0 && (
+          <div className="mt-4 space-y-3">
+            {candidateGroups.map((group) => {
+              const selected = selectedByAlias[group.alias] ?? null;
+              return (
+                <div
+                  key={group.alias}
+                  className="bg-gray-800/60 border border-gray-700 rounded-lg p-3"
+                >
+                  <p className="text-sm text-gray-300 mb-2">
+                    {t.main.disambiguationTitle(group.alias)}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleCandidatePick(group, null)}
+                      className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                        selected === null
+                          ? 'bg-cyan-600 border-cyan-500 text-white'
+                          : 'bg-gray-700 border-gray-600 text-gray-200 hover:bg-gray-600'
+                      }`}
+                    >
+                      {t.main.disambiguationAll}
+                    </button>
+                    {group.candidates.map((candidate) => (
+                      <button
+                        key={candidate}
+                        type="button"
+                        onClick={() => handleCandidatePick(group, candidate)}
+                        className={`px-3 py-1 rounded-full text-sm border transition-colors ${
+                          selected === candidate
+                            ? 'bg-cyan-600 border-cyan-500 text-white'
+                            : 'bg-gray-700 border-gray-600 text-gray-200 hover:bg-gray-600'
+                        }`}
+                      >
+                        {candidate}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="mt-6">
           {isLoading ? (
@@ -161,8 +240,8 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
             <p>{t.main.title}: {(diagnostics.confidence * 100).toFixed(0)}%</p>
             {diagnostics.notes.length > 0 && (
               <p className="text-xs text-gray-400">
-                {diagnostics.notes.slice(0, 3).join(' · ')}
-                {diagnostics.notes.length > 3 ? '…' : ''}
+                {diagnostics.notes.slice(0, 3).join(' ï¿½ ')}
+                {diagnostics.notes.length > 3 ? 'ï¿½' : ''}
               </p>
             )}
           </div>

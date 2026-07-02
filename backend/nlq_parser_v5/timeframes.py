@@ -451,6 +451,48 @@ def _extract_absolute_clean(norm: str) -> Optional[Tuple[TimeFrame, Tuple[int, i
         return None
 
 
+# Count words for period expressions only (kept local: adding masc. forms like
+# 'שני' to the global _HEBREW_NUM_WORDS would make quantity extraction read
+# ordinals such as 'רבעון שני' as a count of 2).
+_CONSTRUCT_COUNT_WORDS = {
+    "שני": 2, "שתי": 2, "שלושת": 3, "ארבעת": 4, "חמשת": 5, "ששת": 6,
+    "שבעת": 7, "שמונת": 8, "תשעת": 9, "עשרת": 10,
+    "חמישה": 5, "שישה": 6, "שבעה": 7, "תשעה": 9, "עשרה": 10,
+}
+
+
+def _resolve_count_word(tok: str) -> int:
+    """Resolve a Hebrew count word ('שלושים', 'שלושת', 'בשני') to an int; default 1."""
+    for cand in (tok, tok[1:] if tok[:1] in "בלמוה" else ""):
+        if not cand:
+            continue
+        if cand in _HEBREW_NUM_WORDS:
+            return _HEBREW_NUM_WORDS[cand]
+        if cand in _CONSTRUCT_COUNT_WORDS:
+            return _CONSTRUCT_COUNT_WORDS[cand]
+    return 1
+
+
+def _extract_quarter_with_year(norm: str) -> Optional[Tuple[TimeFrame, List[str], Tuple[int, int]]]:
+    """Quarter with an explicit year -> absolute range.
+    Handles: רבעון 1 2019 / ברבעון השני של 2020 / רבעון רביעי של שנת 2021 / Q3 2022.
+    Requires the year so it never hijacks relative phrasings like 'ברבעון האחרון'.
+    """
+    ord_map = {"ראשון": 1, "שני": 2, "שלישי": 3, "רביעי": 4}
+    m = re.search(
+        r"(?:רבעון|Q)\s*(?:ה)?(?P<q>ראשון|שני|שלישי|רביעי|[1-4])\s*(?:של\s*)?(?:שנת\s*)?(?P<y>(?:19|20)\d{2})",
+        norm,
+        flags=re.IGNORECASE,
+    )
+    if not m:
+        return None
+    qtok = m.group("q")
+    q = ord_map.get(qtok) or int(qtok)
+    start, end = _quarter_to_dates(q, int(m.group("y")))
+    tf = TimeFrame(kind="absolute", start_date=start, end_date=end, raw=m.group(0))
+    return tf, ["tf:quarter_with_year"], m.span()
+
+
 def _quarter_to_dates(q: int, year: int) -> Tuple[dt.date, dt.date]:
     start_month = 3 * (q - 1) + 1
     start = dt.date(year, start_month, 1)
@@ -513,7 +555,8 @@ def _extract_timeframe_relative(norm: str, today: Optional[dt.date] = None) -> T
     implied_one_patterns = {
         rf"\b(?:ב|ל|מ)?(?:ה)?שבוע(?:\s*(?:{q_adj})?\s*(?:האחרון|הזה|שעבר))?\b": ("weeks", 1),
         rf"\b(?:ב|ל|מ)?(?:ה)?חודש(?:\s*(?:האחרון|הזה|שעבר))?\b": ("months", 1),
-        rf"\b(?:ב|ל|מ)?(?:ה)?רבעון(?:\s*{q_adj})?(?:\s*(?:האחרון|הזה|שעבר))?\b": ("months", 3),
+        # 'דוח רבעון N' is a report-type name, not a timeframe — block via lookbehind
+        rf"(?<!דוח )(?<!דוחות )\b(?:ב|ל|מ)?(?:ה)?רבעון(?:\s*{q_adj})?(?:\s*(?:האחרון|הזה|שעבר))?\b": ("months", 3),
         # For years, require an explicit modifier to avoid matching plain 'השנה' (e.g., after stop-word removal)
         rf"\b(?:ב|ל|מ)?(?:ה)?שנה(?:\s*(?:האחרונה|הזו|שעברה))\b": ("years", 1),
     }
@@ -564,14 +607,25 @@ def _extract_timeframe_relative(norm: str, today: Optional[dt.date] = None) -> T
         notes.append("tf:last_24h_yemama")
         return TimeFrame(kind="relative", relative_value=1, relative_unit="days", raw=m_yom.group(0)), notes, m_yom.span()
 
-    # “הימים/השבועות/החודשים/השנים האחרונים|האחרונה|האלה” → implied range=1
-    m_last = re.search(r"(הימים|השבועות|החודשים|השנים)\s*(האחרונ(?:ים|ה)|האלה|שעבר)", norm)
+    # “[N] הימים/השבועות/החודשים/הרבעונים/השנים האחרונים” → range=N (default 1);
+    # N may be a digit string or a Hebrew number word (בשלושים הימים האחרונים).
+    m_last = re.search(
+        r"(?:(?P<n>\d{1,3}|[א-ת]{2,10})\s+)?(?P<u>הימים|השבועות|החודשים|הרבעונים|השנים)\s*(האחרונ(?:ים|ה)|האלה|שעבר)",
+        norm,
+    )
     if m_last:
-        unit_word = m_last.group(1)
-        unit = _REL_UNIT_MAP.get(unit_word, None)
+        unit_word = m_last.group("u")
+        unit = _REL_UNIT_MAP.get(unit_word, "months" if unit_word == "הרבעונים" else None)
         if unit:
-            notes.append("tf:last_period_implied_one")
-            return TimeFrame(kind="relative", relative_value=1, relative_unit=unit, raw=m_last.group(0)), notes, m_last.span()
+            n_tok = (m_last.group("n") or "").strip()
+            if n_tok.isdigit():
+                value = int(n_tok)
+            else:
+                value = _resolve_count_word(n_tok)
+            if unit_word == "הרבעונים":
+                value *= 3  # quarters -> months; raw keeps 'רבעון' for quarter semantics
+            notes.append("tf:last_period_counted" if value != 1 else "tf:last_period_implied_one")
+            return TimeFrame(kind="relative", relative_value=value, relative_unit=unit, raw=m_last.group(0)), notes, m_last.span()
         
     rel = re.search(
         r"(?:\bמ-?)?(?P<num>\d{1,3})\s*(?:־)?(?P<unit>יום|ימים|שבוע|שבועות|חודש|חודשים|שנה|שנים)\s*(?:האחרונ(?:ה|ים)?|האחרון)?",
@@ -680,6 +734,24 @@ def _extract_timeframe(text: str, today: Optional[dt.date] = None) -> Tuple[Time
     if adv_last_wd:
         tf, adv_notes, adv_span = adv_last_wd
         return tf, adv_notes, adv_span
+
+    # 1.5) An explicit year or full numeric date is a strong absolute signal —
+    # resolve it BEFORE relative patterns, otherwise 'בחודש דצמבר 2020' matches
+    # the implied-one 'חודש' relative pattern and the year is never read.
+    has_abs_signal = bool(
+        re.search(r"(?:19|20)\d{2}", norm)
+        or re.search(r"\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{2,4}", norm)
+    )
+    if has_abs_signal:
+        q_abs = _extract_quarter_with_year(norm)
+        if q_abs:
+            tf, q_notes, q_span = q_abs
+            return tf, q_notes, q_span
+        abs_first = _extract_absolute_clean(norm)
+        if abs_first is not None:
+            abs_tf, abs_span = abs_first
+            notes.append("tf:absolute_signal_first")
+            return abs_tf, notes, abs_span
 
     # 2) Relative (existing + hours/phrasing tweaks)
     rel_tf, rel_notes, rel_span = _extract_timeframe_relative(norm, today)

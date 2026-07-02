@@ -18,6 +18,34 @@ export interface FilterConfig {
   endDate?: string; // YYYY-MM-DD format
 }
 
+export interface CompanyCandidateGroup {
+  /** The alias phrase as matched in the query (e.g. "אשטרום") */
+  alias: string;
+  /** All issuers that phrase can refer to */
+  candidates: string[];
+}
+
+export interface Diagnostics {
+  confidence: number;
+  notes: string[];
+  error: string | null;
+  matchedCompanyAliases?: Record<string, string>;
+  matchedReportAliases?: Record<string, string>;
+  heuristicsText: string | null;
+  finalText: string | null;
+  /** Ambiguous company mentions the user may want to disambiguate */
+  companyCandidates?: CompanyCandidateGroup[];
+}
+
+export interface AnnouncementsResponse {
+  items: DataItem[];
+  fetched: number;
+  filters: FilterConfig;
+  diagnostics: Diagnostics;
+  renderedPartiql: string | null;
+  rawItems?: unknown;
+}
+
 export interface TopAnnouncementItem {
   id: number;
   companyName: string;
