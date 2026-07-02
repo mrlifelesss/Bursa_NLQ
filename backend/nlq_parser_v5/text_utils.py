@@ -32,9 +32,17 @@ def _normalize_text(s: str) -> str:
         "\u00a0",  # NBSP
     ):
         s = s.replace(ch, " ")
-    s = s.replace("-", "-").replace("-", "-").replace("?", "-")
-    s = s.replace("\"", '"').replace("\"", '"').replace(",", '"').replace("?", '"')
-    s = s.replace("'", "'").replace("`", "'").replace("?", "'").replace("?", '"')
+    # Dashes: en dash, em dash, Hebrew maqaf -> ASCII hyphen.
+    # NOTE: file must stay UTF-8 — this block was once mojibake-corrupted
+    # into a comma->quote replacement that broke normalization everywhere.
+    for ch in ("–", "—", "־"):  # – — ־
+        s = s.replace(ch, "-")
+    # Double quotes: curly/low-9 quotes, Hebrew gershayim, double prime -> ASCII "
+    for ch in ("“", "”", "„", "״", "″"):  # " " „ ״ ″
+        s = s.replace(ch, '"')
+    # Single quotes/apostrophes: curly quotes, backtick, Hebrew geresh, prime -> ASCII '
+    for ch in ("‘", "’", "`", "׳", "′"):  # ' ' ` ׳ ′
+        s = s.replace(ch, "'")
     # Collapse whitespace, pad punctuation to help token-ish boundaries
     s = re.sub(r"[\t\r\f\v]", " ", s)
     s = re.sub(r"([.,:;!?()\[\]{}\-\/\\\"'])", r" \1 ", s)

@@ -18,11 +18,113 @@ from .quantity import _extract_quantity
 from .scoring import _calculate_coverage_confidence
 from . import constants as _C
 
-try:
-    from .llm import _parse_with_gemma
-except Exception:  # pragma: no cover
-    def _parse_with_gemma(*args, **kwargs):  # type: ignore
+def _llm_parse_single(text, company_aliases, report_aliases):
+    """Dispatch to the LLM fallback selected by NLQ_LLM_IMPL (legacy|structured)."""
+    try:
+        if os.getenv("NLQ_LLM_IMPL", "legacy").lower() == "structured":
+            from .llm_structured import parse_structured
+            return parse_structured(text, company_aliases, report_aliases)
+        from .llm import _parse_with_gemma
+        return _parse_with_gemma(text, company_aliases, report_aliases)
+    except Exception:  # pragma: no cover
         return None
+
+
+def _llm_parse_batch(texts, company_aliases, report_aliases):
+    try:
+        if os.getenv("NLQ_LLM_IMPL", "legacy").lower() == "structured":
+            from .llm_structured import parse_structured_batch
+            return parse_structured_batch(texts, company_aliases, report_aliases)
+        from .llm import _parse_with_gemma_batch
+        return _parse_with_gemma_batch(texts, company_aliases, report_aliases)
+    except Exception:  # pragma: no cover
+        return [None] * len(texts)
+
+
+def _should_escalate(r: QueryParseResult) -> bool:
+    """Decide whether the heuristic parse needs the LLM fallback.
+
+    Policy via NLQ_ESCALATION:
+    - 'slots' (default): escalate only when a core slot (company / report type)
+      is missing or was produced by a fuzzy fallback. Timeframe and quantity
+      heuristics are near-perfect and never justify an LLM call on their own.
+    - 'always' (legacy): escalate whenever token coverage is below 1.0, which
+      in practice fires on ~every query.
+    """
+    is_empty = (
+        not r.companies and not r.report_types
+        and r.quantity is None and r.time_frame.kind == "none"
+    )
+    if os.getenv("NLQ_ESCALATION", "slots").lower() != "slots":
+        return is_empty or r.confidence < 1
+    notes_txt = " ".join(r.notes)
+    companies_reliable = bool(r.companies) and "companies:fallback_fuzzy" not in notes_txt
+    reports_reliable = bool(r.matched_report_aliases) and "reports:fallback_fuzzy" not in notes_txt
+    return not (companies_reliable and reports_reliable)
+
+
+def _expand_ambiguous_companies(
+    companies: List[str],
+    comp_map: Dict[str, str],
+    comp_aliases: Dict[str, List[str]],
+    notes: List[str],
+) -> List[str]:
+    """A bare matched name like 'אשטרום' legitimately belongs to several issuers
+    (מגורים/נכסים/קבוצה). Return every owner of the matched phrase as a
+    candidate instead of an arbitrary dict-order winner; the caller/UI can
+    disambiguate."""
+    if not companies:
+        return companies
+    owners_map: Dict[str, set] = {}
+    for canon, arr in comp_aliases.items():
+        for phrase in (arr or []):
+            n = _normalize_text(phrase)
+            if n:
+                owners_map.setdefault(n, set()).add(canon)
+    out = list(companies)
+    for canon, phrase in list(comp_map.items()):
+        for owner in sorted(owners_map.get(phrase, ())):
+            if owner not in out:
+                out.append(owner)
+                comp_map[owner] = phrase
+                notes.append(f"companies:ambiguous_alias:'{phrase}'->'{owner}'")
+    return out
+
+
+def _merge_structured_result(
+    heur: QueryParseResult,
+    lr: QueryParseResult,
+    force_absolute_timeframe: bool,
+) -> QueryParseResult:
+    """Merge a structured-LLM parse into the heuristic parse field-wise.
+
+    Unlike Option B (synthesize + fuzzy re-parse), structured results are
+    already canonical, so re-parsing them through fuzzy matching only adds
+    noise. Heuristic exact matches win where present; the LLM fills gaps and
+    replaces the over-producing report-type fallbacks.
+    """
+    merged = heur.model_copy(deep=True)
+    if not merged.companies and lr.companies:
+        merged.companies = list(lr.companies)
+        merged.notes.append("merge:companies_from_llm")
+    # Structured report types are enum-constrained -> higher precision than
+    # the heuristic fallback expansion; prefer them whenever present.
+    if lr.report_types:
+        merged.report_types = list(lr.report_types)
+        merged.notes.append("merge:report_types_from_llm")
+    if merged.quantity is None and lr.quantity is not None:
+        merged.quantity = lr.quantity
+        merged.notes.append("merge:quantity_from_llm")
+    if merged.time_frame.kind == "none" and lr.time_frame.kind != "none":
+        merged.time_frame = lr.time_frame
+        merged.notes.append("merge:timeframe_from_llm")
+    if force_absolute_timeframe and merged.time_frame.kind == "relative":
+        merged.time_frame = _relative_to_absolute(merged.time_frame)
+        merged.notes.append("tf:forced_absolute")
+    merged.llm_raw = lr.llm_raw
+    merged.notes = merged.notes + lr.notes
+    merged.final_understood_text = merged.heuristics_understood_text
+    return merged
 
 
 def _synthesize_query_from_result(r: QueryParseResult) -> str:
@@ -81,6 +183,7 @@ def parse_nlq(
             companies, comp_map = fuzzy_companies, fuzzy_comp_map
             comp_notes.extend(["companies:fallback_fuzzy"] + fuzzy_notes)
             comp_spans.extend(fuzzy_spans)
+    companies = _expand_ambiguous_companies(companies, comp_map, comp_aliases, comp_notes)
     res.companies = companies
     res.matched_company_aliases = comp_map
     res.notes.extend(comp_notes)
@@ -174,12 +277,14 @@ def parse_nlq(
         res.notes.append(f"Error: {error_msg}")
         return res
 
-    if allow_llm_fallback and (needs_llm or is_empty or res.confidence < 1):
+    if allow_llm_fallback and (needs_llm or _should_escalate(res)):
         res.notes.append(
             f"Heuristics insufficient (Keywords: {needs_llm}, Empty: {is_empty}, Confidence: {res.confidence:.2f}). Escalating to LLM."
         )
         # Send the original text to LLM to avoid losing names via stop-word removal
-        llm_result = _parse_with_gemma(text, company_aliases, report_aliases)
+        llm_result = _llm_parse_single(text, company_aliases, report_aliases)
+        if llm_result is not None and os.getenv("NLQ_LLM_IMPL", "legacy").lower() == "structured":
+            return _merge_structured_result(res, llm_result, force_absolute_timeframe)
         if llm_result is not None:
             # Option B: replace LLM result entirely with heuristic re-parse of synthesized sentence
             final_sentence = _synthesize_query_from_result(llm_result)
@@ -271,22 +376,25 @@ def parse_nlq_batch(
     # Decide which need LLM
     need_idx: List[int] = []
     for i, r in enumerate(heuristics_only):
-        is_empty = not r.companies and not r.report_types and r.quantity is None and r.time_frame.kind == "none"
         # Do not escalate if heuristics already concluded it's unintelligible (preserve error)
-        if allow_llm_fallback and (r.error is None) and (is_empty or (r.confidence < 1)):
+        if allow_llm_fallback and (r.error is None) and _should_escalate(r):
             need_idx.append(i)
 
     if allow_llm_fallback and need_idx:
         # Batch LLM call only for needed indices
-        from .llm import _parse_with_gemma_batch  # local import to avoid hard dep when unused
         # Send original texts to the LLM (do not remove stop words so names like "אל על" remain)
         texts_needed = [texts[i] for i in need_idx]
-        llm_results = _parse_with_gemma_batch(texts_needed, company_aliases, report_aliases)
+        llm_results = _llm_parse_batch(texts_needed, company_aliases, report_aliases)
         # Apply Option B per needed item
+        structured_impl = os.getenv("NLQ_LLM_IMPL", "legacy").lower() == "structured"
         for j, i in enumerate(need_idx):
             lr = llm_results[j]
             if lr is None:
                 # Keep heuristics-only result
+                continue
+            if structured_impl:
+                heuristics_only[i] = _merge_structured_result(
+                    heuristics_only[i], lr, force_absolute_timeframe)
                 continue
             final_sentence = _synthesize_query_from_result(lr)
             if final_sentence:

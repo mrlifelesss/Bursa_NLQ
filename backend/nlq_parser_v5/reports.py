@@ -40,14 +40,30 @@ def _postprocess_reports(reports: List[str], norm_text: str) -> List[str]:
     """
     out = list(reports)
 
-    # Expand group titles to all their subtypes if present
+    # Expand group titles to all their subtypes — but only when the user asked
+    # for the category itself. If a specific (non-title) type matched, the
+    # title match is a byproduct and expanding it floods ~20 spurious subtypes.
     title_map = _load_title_events()
-    expanded: List[str] = []
-    for r in out:
-        expanded.append(r)
-        if r in title_map:
-            expanded.extend(title_map[r])
-    out = expanded
+    has_specific = any(r not in title_map for r in out)
+    if not has_specific:
+        # Expansion of a category title into all its subtypes is a query-layer
+        # concern; the parse keeps the title itself unless explicitly enabled.
+        if os.getenv("NLQ_EXPAND_TITLES", "0").lower() in ("1", "true", "yes"):
+            expanded: List[str] = []
+            for r in out:
+                expanded.append(r)
+                if r in title_map:
+                    expanded.extend(title_map[r])
+            out = expanded
+    elif any(r in title_map for r in out):
+        # keep only the specific types; drop the incidental title matches
+        specifics = [r for r in out if r not in title_map]
+        # ...unless a title has no overlap with the specifics' group (user named
+        # two distinct things); keep titles whose subtypes include a specific
+        out = specifics + [
+            r for r in out
+            if r in title_map and not any(s in title_map[r] for s in specifics)
+        ]
 
     # 1) Canonicalization (disabled by default; keep exact labels to satisfy suite expectations)
     if os.getenv("CANONICALIZE_REPORT_TYPES", "0").lower() in ("1", "true", "yes"):
@@ -56,7 +72,12 @@ def _postprocess_reports(reports: List[str], norm_text: str) -> List[str]:
         }
         out = [canon_map.get(x, x) for x in out]
 
-    # 2) Fallbacks from text patterns (exact-ish Hebrew forms)
+    # 2) Fallbacks from text patterns (exact-ish Hebrew forms).
+    # These only fire when nothing matched directly: when an alias already
+    # produced a specific type, adding umbrella categories ('הנהלה ונושאי
+    # משרה' for any מינוי, 'הנפקה לציבור' for any הנפקה) only hurts precision.
+    if out:
+        return _dedup_and_cleanup(out, norm_text, title_map)
     if re.search(r"\bאסיפה\s+כלל.?\b", norm_text):
         out.append("אסיפה כללית")
     if re.search(r"\bדוח\s*-?\s*מיידי\b", norm_text):
@@ -129,6 +150,10 @@ def _postprocess_reports(reports: List[str], norm_text: str) -> List[str]:
     if re.search(r"\bחלוק(?:ה|ת)\b", norm_text) and re.search(r"\bרווח", norm_text):
         out.append("חלוקת רווחים ותשלומים")
 
+    return _dedup_and_cleanup(out, norm_text, title_map)
+
+
+def _dedup_and_cleanup(out: List[str], norm_text: str, title_map: Dict[str, List[str]]) -> List[str]:
     out = _unique_preserve(out)
 
     # 3) Drop umbrella categories if a specific subtype exists

@@ -1,0 +1,5649 @@
+{
+  "test_suite": "Stage 3 Bulk NLQ Parser Regression",
+  "description": "Automated batch of 300 NLQ scenarios spanning absolute months, ranges, relative windows, quarters, and multi-company phrasing.",
+  "test_cases": [
+    {
+      "test_id": "BULK_001",
+      "description": "Single company without timeframe",
+      "user_input": "תציג לי מינוי מנכ\"ל של אל על",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_002",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אשמח לקבל תביעות של אל על בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_003",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל החזקות בעל השליטה של אלוני בחודש דצמבר 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-12-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_004",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "תראה לי גיוס חוב של נייס בשלושים הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 30
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_005",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אשמח לקבל דיבידנדים של החשמל ומליסרון משנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "מליסרון"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_006",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני רוצה לראות תוצאות ההנפקה של פועלים משנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_007",
+      "description": "Single company with explicit date range",
+      "user_input": "אשמח לקבל פתיחת מסחר של הפניקס בין 07.07.2021 ל-26/09/2021",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-07-07",
+          "end_date": "2021-09-26"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_008",
+      "description": "Single company with specific calendar year",
+      "user_input": "תציג לי מינוי נושא משרה של מליסרון בשנת 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_009",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש החזקות בעלי ענין של שופרסל בין 22/04/18 ל-23.06.2018",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-04-22",
+          "end_date": "2018-06-23"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_010",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "האם יש דרוג של מליסרון בחודש יולי 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-07-01",
+          "end_date": "2023-07-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_011",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "תציג לי מינוי מנכ\"ל של פועלים בחצי השנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 6
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_012",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לקבל מצגות של מליסרון בחודש פברואר 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-02-01",
+          "end_date": "2019-02-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_013",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אני צריך פיצול חברות של נייס ברבעון 1 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_014",
+      "description": "Single company without timeframe",
+      "user_input": "האם יש פיצול פעילות/חברה של איי.סי.אל",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_015",
+      "description": "Single company with explicit date range",
+      "user_input": "אפשר לראות תשקיפים של בזק בטווח שבין 24/02/19 ל-21/04/19",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-02-24",
+          "end_date": "2019-04-21"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_016",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "תציג לי מינוי נושא משרה של אלוני חץ ובנק לאומי ברבעון הראשון 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_017",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל תביעות של אנלייט לשנת 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_018",
+      "description": "Two companies with explicit date range",
+      "user_input": "אני מחפש מינוי דירקטור של אשטרום ושופרסל בטווח שבין 26.06.2020 ל-12/09/2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "שופרסל"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-06-26",
+          "end_date": "2020-09-12"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_019",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לראות הדוח התקופתי של הפניקס ברבעון השני של 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-04-01",
+          "end_date": "2020-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_020",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל דוח רבעון 2/חצי שנתי של פוקס מהמרץ 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-03-01",
+          "end_date": "2024-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_021",
+      "description": "Single company without timeframe",
+      "user_input": "אשמח לקבל מינוי נושא משרה של דיסקונט השקעות",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_022",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "האם יש דוח רבעון ראשון של אל על מהשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_023",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אפשר לקבל זימון אסיפה כללית של מגדל וגם פוקס משנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל",
+          "פוקס"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_024",
+      "description": "Two companies without timeframe",
+      "user_input": "האם יש מינוי מנכ\"ל של דיסקונט השקעות וגם מגדל",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות",
+          "מגדל"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_025",
+      "description": "Two companies without timeframe",
+      "user_input": "אני מחפש תוצאות הנפקה של טבע ומליסרון",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע",
+          "מליסרון"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_026",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אשמח לקבל מצגות של אנלייט אנרגיה ברבעון 2 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-04-01",
+          "end_date": "2019-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_027",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אני רוצה לראות החלטת בית-המשפט של בזק בחודשיים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_028",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני מחפש תשקיפים של דיסקונט השקעות בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_029",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך דרוג של אנלייט אנרגיה",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_030",
+      "description": "Single company with specific calendar year",
+      "user_input": "האם יש הזמנה לאסיפה כללית של אל על לשנת 2018",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-01-01",
+          "end_date": "2018-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_031",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אשמח לקבל דו\"ח רבעון ראשון של אלוני חץ ובנק הפועלים ברבעון 2 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-04-01",
+          "end_date": "2020-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_032",
+      "description": "Single company with explicit date range",
+      "user_input": "אני צריך דוחות תקופתיים של אנלייט בין 28/09/20 ל-07.11.2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-09-28",
+          "end_date": "2020-11-07"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_033",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אשמח לקבל זימון לאסיפה כללית של פוקס מהרבעון הקודם",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_034",
+      "description": "Two companies without timeframe",
+      "user_input": "אשמח לקבל מינוי נושא משרה של אלוני ודיסקונט",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_035",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני צריך מצגת של בזק משנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_036",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לקבל החזקות בעל שליטה של שופרסל ברבעון השלישי של 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-07-01",
+          "end_date": "2020-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_037",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "תראה לי אירועים ועסקאות של בזק ברבעון 1 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_038",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אני מחפש דרוג של החשמל ברבעון הרביעי של 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-10-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_039",
+      "description": "Single company without timeframe",
+      "user_input": "תראה לי תוצאות הנפקה של דיסקונט",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_040",
+      "description": "Single company with explicit date range",
+      "user_input": "תציג לי פתיחת מסחר של פז נפט בין 08.07.2022 ל-11/08/2022",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-08",
+          "end_date": "2022-08-11"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_041",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני רוצה לראות אירועים ועסקאות של אלביט מערכות מהמרץ 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-03-01",
+          "end_date": "2021-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_042",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "תראה לי דוח רבעון 1 של אשטרום בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_043",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אשמח לקבל גיוס חוב של פוקס ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_044",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אני רוצה לראות הדוח השנתי של בנק לאומי ב-6 החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 6
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_045",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש דוח שנתי של טבע מ-13.04.22 עד 24/05/2022",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-04-13",
+          "end_date": "2022-05-24"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_046",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך החזקות נושאי משרה של כיל",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_047",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אשמח לקבל הדוחות התקופתיים של דיסקונט ברבעון 2 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-04-01",
+          "end_date": "2023-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_048",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לראות מצגות של אל על משנת 2018",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-01-01",
+          "end_date": "2018-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_049",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אפשר לראות פיצול פעילות של שופרסל ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_050",
+      "description": "Single company without timeframe",
+      "user_input": "אשמח לקבל מינוי נושא משרה של בזק",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_051",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני מחפש אירועים ועסקאות של אשטרום ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_052",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני רוצה לראות דוח רבעון ראשון של בזק ברבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_053",
+      "description": "Two companies with relative timeframe (week)",
+      "user_input": "אני מחפש מיזוג של בזק וישראכרט ב-2 השבועות האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "ישראכרט"
+        ],
+        "report_types": [
+          "מיזוג פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_054",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לראות מינוי נושא משרה של אנלייט",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_055",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אשמח לקבל תביעות של אלוני בשלושת החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 3
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_056",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "האם יש דיבידנד של נייס ב-2 השבועות האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_057",
+      "description": "Single company with specific calendar year",
+      "user_input": "האם יש דו\"ח רבעון ראשון של פועלים בשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_058",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "האם יש מינוי נושא משרה של אלוני חץ והפניקס באוקטובר 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "הפניקס"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_059",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אני רוצה לראות דוחות תקופתיים של אנלייט בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_060",
+      "description": "Two companies with explicit date range",
+      "user_input": "אפשר לקבל דוחות תקופתיים של בזק וגם טבע מ-26.03.2021 עד 03.05.2021",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "טבע"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-03-26",
+          "end_date": "2021-05-03"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_061",
+      "description": "Two companies with relative timeframe (month)",
+      "user_input": "אני מחפש מינוי דירקטור של מליסרון ופז מהחודש שעבר",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון",
+          "פז נפט"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_062",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "תראה לי הזמנה לאסיפה כללית של דיסקונט בחודש מרץ 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-03-01",
+          "end_date": "2020-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_063",
+      "description": "Two companies with relative timeframe (month)",
+      "user_input": "אפשר לקבל דרוג של בזק ומליסרון בחודש האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "מליסרון"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_064",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אשמח לקבל גיוס הון של אלוני חץ ושיכון משנת 2018",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-01-01",
+          "end_date": "2018-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_065",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אשמח לקבל דיבידנדים של אנלייט ב-7 הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_066",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תראה לי מינוי מנכ\"ל של לאומי וחברת החשמל מהאוקטובר 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_067",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש תוצאות הנפקה של פז נפט בין 01.10.2021 ל-20/11/2021",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-10-01",
+          "end_date": "2021-11-20"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_068",
+      "description": "Two companies without timeframe",
+      "user_input": "אני מחפש תוצאות הנפקה של אל וגם הפועלים",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_069",
+      "description": "Single company with explicit date range",
+      "user_input": "אני רוצה לראות דוח תקופתי ושנתי של בנק הפועלים בטווח שבין 15/04/21 ל-05/07/21",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-04-15",
+          "end_date": "2021-07-05"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_070",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אני צריך תוצאות ההנפקה של אשטרום בשבעת הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_071",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני צריך פיצול של שופרסל ברבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_072",
+      "description": "Two companies with relative timeframe (day)",
+      "user_input": "אני מחפש הדוח התקופתי של הפניקס וגם שיכון ובינוי בשבעת הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_073",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני צריך הנפקה של שופרסל בשנת 2018",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-01-01",
+          "end_date": "2018-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_074",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אפשר לראות פתיחת המסחר של לאומי ושופרסל מהרבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "שופרסל"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_075",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "תציג לי פתיחת מסחר של החשמל ברבעון השני של 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-04-01",
+          "end_date": "2022-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_076",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש מינוי נושא משרה של הפועלים בשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_077",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אפשר לקבל תשקיפים של שופרסל מהרבעון הקודם",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_078",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש החזקות נושאי משרה של מגדל לשנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_079",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש דיבידנד של פז נפט בין 15/07/22 ל-28.10.2022",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-15",
+          "end_date": "2022-10-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_080",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש תשקיף של מגדל בין 11.02.2018 ל-18.04.18",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-02-11",
+          "end_date": "2018-04-18"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_081",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש החזקות של נושאי משרה של פז נפט מ-22.02.18 עד 31/05/18",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-02-22",
+          "end_date": "2018-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_082",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לקבל תשקיף של אלעל מהדצמבר 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-12-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_083",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך תביעות של מליסרון",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_084",
+      "description": "Two companies with explicit date range",
+      "user_input": "אפשר לקבל מינוי מנכ\"ל של אלביט וגם הפניקס מ-15.06.2023 עד 12.08.2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות",
+          "הפניקס"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-06-15",
+          "end_date": "2023-08-12"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_085",
+      "description": "Single company without timeframe",
+      "user_input": "אשמח לקבל הנפקה של אלוני",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_086",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לראות זימון אסיפה כללית של אשטרום לשנת 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_087",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אני רוצה לראות דוח רבעון 1 של טבע ברבעון השני 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-04-01",
+          "end_date": "2021-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_088",
+      "description": "Two companies without timeframe",
+      "user_input": "אני רוצה לראות החזקות בעלי עניין של פועלים ושיכון ובינוי",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_089",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני מחפש החלטת בית משפט של מליסרון בחודש מאי 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-05-01",
+          "end_date": "2020-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_090",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אפשר לקבל פסק דין של שופרסל מהשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_091",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "האם יש מינוי נושא משרה של שיכון מהפברואר 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-02-01",
+          "end_date": "2021-02-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_092",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "האם יש החזקות נושאי משרה של שיכון ברבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_093",
+      "description": "Single company with explicit date range",
+      "user_input": "תציג לי החלטת בית משפט של דיסקונט השקעות בטווח שבין 28/09/2022 ל-15.12.22",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-09-28",
+          "end_date": "2022-12-15"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_094",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אני צריך מינוי נושא משרה של שופרסל ברבעון 3 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-07-01",
+          "end_date": "2021-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_095",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תראה לי תביעות של בנק לאומי וגם מליסרון בחודש מרץ 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "מליסרון"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-03-01",
+          "end_date": "2022-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_096",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "תראה לי החזקות בעלי עניין של אנלייט אנרגיה ב-7 הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_097",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תציג לי מיזוג של פוקס וגם שיכון ובינוי בדצמבר 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "מיזוג פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-12-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_098",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "אני צריך תשקיף של נייס וגם פז נפט בחודש יולי 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס",
+          "פז נפט"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-07-01",
+          "end_date": "2019-07-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_099",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל החזקות בעל שליטה של פועלים לשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_100",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לראות מינוי דירקטור של אלוני חץ ברבעון הרביעי 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_101",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני צריך דוח כספי של אנלייט בחודש יוני 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-06-01",
+          "end_date": "2023-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_102",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אפשר לקבל פיצול פעילות/חברה של הפניקס מהרבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_103",
+      "description": "Two companies without timeframe",
+      "user_input": "אפשר לראות מינוי נושא משרה של ICL וגם נייס",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל",
+          "נייס"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_104",
+      "description": "Single company with explicit date range",
+      "user_input": "אפשר לקבל תביעות של דיסקונט השקעות בטווח שבין 10.05.2023 ל-05/06/2023",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-05-10",
+          "end_date": "2023-06-05"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_105",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תראה לי פיצול פעילות/חברה של ישראכרט וגם שיכון בחודש אוקטובר 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_106",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "האם יש מינוי מנכ\"ל של ישראכרט וגם שופרסל ברבעון 1 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט",
+          "שופרסל"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_107",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש דו\"ח רבעון ראשון של בנק לאומי בשנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_108",
+      "description": "Single company with specific calendar year",
+      "user_input": "תציג לי מינוי מנכ\"ל של דיסקונט השקעות משנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_109",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אני רוצה לראות החזקות נושאי משרה של דיסקונט ופוקס בשנת 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות",
+          "פוקס"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_110",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לקבל פסק דין של אנלייט מהפברואר 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-02-01",
+          "end_date": "2021-02-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_111",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אפשר לראות אירועים ועסקאות של אנלייט וגם מליסרון ברבעון 4 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "מליסרון"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_112",
+      "description": "Single company without timeframe",
+      "user_input": "אשמח לקבל תביעות של דיסקונט",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_113",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל תוצאות ההנפקה של החשמל מהאוקטובר 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-10-01",
+          "end_date": "2023-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_114",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אשמח לקבל פתיחת מסחר של אשטרום וגם בזק ברבעון הרביעי של 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "בזק"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-10-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_115",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "אפשר לראות תביעות של אנלייט אנרגיה וגם שיכון בינואר 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-01-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_116",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תציג לי מינוי מנכ\"ל של טבע ומליסרון בחודש אפריל 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע",
+          "מליסרון"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-04-01",
+          "end_date": "2022-04-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_117",
+      "description": "Single company without timeframe",
+      "user_input": "האם יש תשקיפים של מגדל",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_118",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "תראה לי החלטת בית משפט של פז ברבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_119",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני רוצה לראות דירוג של שיכון מהדצמבר 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-12-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_120",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אשמח לקבל מינוי מנכ\"ל של החשמל וגם פוקס ברבעון 4 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "פוקס"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-10-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_121",
+      "description": "Two companies with explicit date range",
+      "user_input": "אני צריך החזקות של נושאי משרה של חברת החשמל וגם ישראכרט בין 01/02/18 ל-23/04/2018",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "ישראכרט"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-02-01",
+          "end_date": "2018-04-23"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_122",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אני מחפש מיזוג פעילות של אשטרום ב-3 החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "מיזוג פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 3
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_123",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "תראה לי פתיחת מסחר של מגדל ב-7 הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_124",
+      "description": "Two companies with explicit date range",
+      "user_input": "אפשר לקבל תוצאות הנפקה של לאומי ודיסקונט השקעות בטווח שבין 18/10/2019 ל-20/12/2019",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-18",
+          "end_date": "2019-12-20"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_125",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לראות פיצול פעילות/חברה של מליסרון ברבעון 4 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-10-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_126",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אני מחפש רבעון ראשון של החשמל וגם שופרסל משנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "שופרסל"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_127",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לקבל מצגות של ישראכרט ברבעון הרביעי של 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-10-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_128",
+      "description": "Two companies without timeframe",
+      "user_input": "האם יש מינוי דירקטור של בזק ודיסקונט",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_129",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "תציג לי תביעות של טבע וגם שופרסל ברבעון 2 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע",
+          "שופרסל"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-04-01",
+          "end_date": "2019-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_130",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "האם יש החלטות בית משפט של דיסקונט השקעות ב-3 החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 3
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_131",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש דיבידנד של אלביט מערכות בטווח שבין 08.06.19 ל-23/06/19",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-06-08",
+          "end_date": "2019-06-23"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_132",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אשמח לקבל החזקות של נושאי משרה של מליסרון וגם שופרסל ברבעון השלישי של 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון",
+          "שופרסל"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-01",
+          "end_date": "2022-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_133",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לראות הנפקה לציבור של שיכון ובינוי בחודש אוגוסט 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-08-01",
+          "end_date": "2022-08-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_134",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לקבל החזקות של נושאי משרה של ישראכרט משנת 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_135",
+      "description": "Single company with specific calendar year",
+      "user_input": "תראה לי מצגות של ישראכרט משנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_136",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל דיבידנדים של הפניקס מהאוגוסט 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-08-01",
+          "end_date": "2021-08-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_137",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אני רוצה לראות מינוי נושא משרה של בנק הפועלים ומגדל ברבעון 3 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים",
+          "מגדל"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-01",
+          "end_date": "2022-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_138",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל מצגות של אלביט מערכות משנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_139",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני רוצה לראות מצגות של פוקס באפריל 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-04-01",
+          "end_date": "2023-04-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_140",
+      "description": "Single company without timeframe",
+      "user_input": "אני רוצה לראות דוח רבעון ראשון של אל על",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_141",
+      "description": "Two companies with relative timeframe (week)",
+      "user_input": "תראה לי תוצאות הנפקה של מליסרון וגם שופרסל בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון",
+          "שופרסל"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_142",
+      "description": "Single company without timeframe",
+      "user_input": "תציג לי החזקות בעל שליטה של ישראכרט",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_143",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אשמח לקבל החזקות בעל השליטה של הפניקס בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_144",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אני רוצה לראות החזקות בעלי שליטה של בנק לאומי ושיכון ובינוי מהרבעון הקודם",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_145",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אני צריך דוח חצי שנתי של אשטרום ב-7 הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_146",
+      "description": "Single company with explicit date range",
+      "user_input": "תציג לי דירוג אשראי של נייס מ-24.06.22 עד 31.07.22",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-06-24",
+          "end_date": "2022-07-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_147",
+      "description": "Single company without timeframe",
+      "user_input": "תציג לי פסק דין של בזק",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_148",
+      "description": "Single company with specific calendar year",
+      "user_input": "האם יש פתיחת המסחר של אנלייט משנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_149",
+      "description": "Single company without timeframe",
+      "user_input": "האם יש דרוג של דיסקונט השקעות",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_150",
+      "description": "Single company with explicit date range",
+      "user_input": "אפשר לקבל החזקות בעל שליטה של מליסרון מ-04/06/2020 עד 23/06/20",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-06-04",
+          "end_date": "2020-06-23"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_151",
+      "description": "Single company with specific calendar year",
+      "user_input": "תראה לי פתיחת מסחר של טבע משנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_152",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש תוצאות ההנפקה של שופרסל מ-15/02/20 עד 17.05.2020",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-02-15",
+          "end_date": "2020-05-17"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_153",
+      "description": "Two companies with explicit date range",
+      "user_input": "תראה לי דוחות תקופתיים של אשטרום ופז נפט בטווח שבין 26.02.2018 ל-25/03/18",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "פז נפט"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-02-26",
+          "end_date": "2018-03-25"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_154",
+      "description": "Two companies with relative timeframe (month)",
+      "user_input": "תציג לי רבעון שני של פוקס וגם שופרסל ב-2 החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס",
+          "שופרסל"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_155",
+      "description": "Two companies with explicit date range",
+      "user_input": "אפשר לראות הדוחות התקופתיים של אלוני חץ וגם אנלייט אנרגיה מ-27.10.2022 עד 10.01.23",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-10-27",
+          "end_date": "2023-01-10"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_156",
+      "description": "Single company without timeframe",
+      "user_input": "תציג לי גיוס הון/חוב של בזק",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_157",
+      "description": "Two companies without timeframe",
+      "user_input": "אפשר לקבל דוח רבעון ראשון של אנלייט ושיכון ובינוי",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_158",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לקבל החזקות בעל השליטה של מליסרון ברבעון הראשון של 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_159",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך מינוי נושא משרה של אלעל",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_160",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל רבעון ראשון של ישראכרט בשנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_161",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לקבל מינוי דירקטור של נייס",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_162",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "תראה לי גיוס הון של בנק לאומי ברבעון השני 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-04-01",
+          "end_date": "2024-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_163",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "האם יש מינוי דירקטור של מליסרון ושופרסל באוגוסט 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון",
+          "שופרסל"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-08-01",
+          "end_date": "2019-08-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_164",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "תציג לי דירוג של אנלייט אנרגיה בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_165",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך החזקות נושאי משרה של שיכון",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_166",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "תציג לי תוצאות הנפקה של אלביט מערכות ברבעון 2 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-04-01",
+          "end_date": "2020-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_167",
+      "description": "Two companies with specific calendar year",
+      "user_input": "תראה לי החזקות בעלי עניין של אל וגם אנלייט לשנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_168",
+      "description": "Two companies with relative timeframe (month)",
+      "user_input": "אני מחפש דיבידנדים של אל על וגם שופרסל בחודשיים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "שופרסל"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_169",
+      "description": "Two companies without timeframe",
+      "user_input": "האם יש פיצול פעילות של אלביט מערכות ושופרסל",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות",
+          "שופרסל"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_170",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "האם יש תביעות של אלביט מערכות בחודש דצמבר 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-12-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_171",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני רוצה לראות פתיחת מסחר של בנק לאומי בשנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_172",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך אירועים ועסקאות של אלביט מערכות",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_173",
+      "description": "Single company without timeframe",
+      "user_input": "אני רוצה לראות פתיחת המסחר של לאומי",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_174",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אפשר לראות החזקות של נושאי משרה של לאומי מהשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_175",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אפשר לראות הדוח התקופתי של אל בחודשיים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_176",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אשמח לקבל רבעון ראשון של לאומי וגם שופרסל ברבעון הרביעי 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "שופרסל"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-10-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_177",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל תשקיף של אשטרום לשנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_178",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אני מחפש החזקות בעלי שליטה של מגדל ב-2 השנים האחרונות",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_179",
+      "description": "Two companies with explicit date range",
+      "user_input": "אני צריך החזקות בעלי עניין של מגדל וגם מליסרון בין 28/08/2018 ל-07.11.2018",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל",
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-08-28",
+          "end_date": "2018-11-07"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_180",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אני מחפש פסק דין של אנלייט אנרגיה ברבעון 2 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-04-01",
+          "end_date": "2024-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_181",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני צריך פסק דין של לאומי לשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_182",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אפשר לקבל דיבידנד של מגדל בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_183",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לקבל החזקות בעלי עניין של שיכון משנת 2018",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2018-01-01",
+          "end_date": "2018-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_184",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש הנפקה של אשטרום בטווח שבין 30.07.2023 ל-09.11.23",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-07-30",
+          "end_date": "2023-11-09"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_185",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לקבל מצגות של כיל מהמאי 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-05-01",
+          "end_date": "2020-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_186",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל דוח רבעון 1 של שיכון במרץ 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-03-01",
+          "end_date": "2019-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_187",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אשמח לקבל החזקות בעלי עניין של מליסרון בשבעת הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_188",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל תשקיפים של פועלים ביולי 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-07-01",
+          "end_date": "2020-07-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_189",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אני צריך החזקות בעלי ענין של ישראכרט מהשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_190",
+      "description": "Single company without timeframe",
+      "user_input": "תציג לי החזקות בעל שליטה של אל",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_191",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אפשר לקבל מינוי נושא משרה של החשמל בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_192",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני צריך זימון לאסיפה כללית של מליסרון מהיולי 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-07-01",
+          "end_date": "2019-07-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_193",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני צריך גיוס הון של אלוני משנת 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_194",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל מצגות של דיסקונט מהינואר 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-01-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_195",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אני מחפש אירועים ועסקאות של בזק וכיל ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "כיל"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_196",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני רוצה לראות דירוג של טבע בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_197",
+      "description": "Single company with explicit date range",
+      "user_input": "תראה לי דירוג אשראי של טבע מ-20/07/2022 עד 28/09/22",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-20",
+          "end_date": "2022-09-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_198",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תראה לי דוח תקופתי של הפניקס ופז נפט מהספטמבר 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "פז נפט"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-09-01",
+          "end_date": "2023-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_199",
+      "description": "Single company with explicit date range",
+      "user_input": "תציג לי גיוס הון של מגדל מ-07/06/20 עד 23/07/20",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-06-07",
+          "end_date": "2020-07-23"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_200",
+      "description": "Two companies with relative timeframe (week)",
+      "user_input": "אפשר לקבל תוצאות ההנפקה של אל וגם מגדל בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "מגדל"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_201",
+      "description": "Two companies with relative timeframe (year)",
+      "user_input": "אני צריך פתיחת מסחר של אלעל וגם פז נפט ב-2 השנים האחרונות",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "פז נפט"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_202",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אני מחפש מינוי דירקטור של אנלייט אנרגיה בשבעת הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_203",
+      "description": "Two companies without timeframe",
+      "user_input": "תראה לי גיוס הון/חוב של החשמל וגם פז נפט",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "פז נפט"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_204",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לראות מיזוג של פז נפט",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "מיזוג פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_205",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "תציג לי החלטות בית משפט של מגדל ב-2 השבועות האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_206",
+      "description": "Single company with specific calendar year",
+      "user_input": "אשמח לקבל דוח רבעון ראשון של אל על בשנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_207",
+      "description": "Single company with explicit date range",
+      "user_input": "אפשר לקבל החזקות בעל שליטה של פוקס מ-22/09/2021 עד 18/11/2021",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-09-22",
+          "end_date": "2021-11-18"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_208",
+      "description": "Two companies with relative timeframe (year)",
+      "user_input": "תציג לי גיוס הון של בזק ומליסרון בשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "מליסרון"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_209",
+      "description": "Single company with explicit date range",
+      "user_input": "תראה לי תשקיפים של שופרסל בין 28.01.2021 ל-27/05/2021",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-28",
+          "end_date": "2021-05-27"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_210",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אני צריך רבעון שני של הפניקס וגם נייס משנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "נייס"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_211",
+      "description": "Single company with explicit date range",
+      "user_input": "תציג לי גיוס חוב של לאומי מ-05.04.21 עד 14/05/2021",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-04-05",
+          "end_date": "2021-05-14"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_212",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני צריך החלטות בית משפט של שופרסל בחודש יוני 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-06-01",
+          "end_date": "2019-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_213",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לקבל הזמנה לאסיפה כללית של מגדל",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_214",
+      "description": "Single company with explicit date range",
+      "user_input": "אשמח לקבל פתיחת המסחר של מגדל מ-30.03.23 עד 08.06.23",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-03-30",
+          "end_date": "2023-06-08"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_215",
+      "description": "Two companies with specific calendar year",
+      "user_input": "תציג לי דוח רבעון ראשון של אל וגם דיסקונט השקעות בשנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "דוח רבעון 1"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_216",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני מחפש פיצול חברה של טבע בחודש פברואר 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-02-01",
+          "end_date": "2019-02-28"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_217",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל הדוחות התקופתיים של ישראכרט באוקטובר 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-10-01",
+          "end_date": "2024-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_218",
+      "description": "Single company with explicit date range",
+      "user_input": "תראה לי פתיחת מסחר של מגדל בין 06.06.23 ל-30.08.23",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-06-06",
+          "end_date": "2023-08-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_219",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני צריך דוח כספי של פוקס בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_220",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "תראה לי מינוי מנכ\"ל של אלביט וגם בנק לאומי ברבעון הראשון של 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות",
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_221",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לקבל דרוג של אלביט מערכות לשנת 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_222",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני רוצה לראות דיבידנדים של דיסקונט השקעות בשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_223",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לראות דירוג של טבע בנובמבר 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-11-01",
+          "end_date": "2023-11-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_224",
+      "description": "Single company without timeframe",
+      "user_input": "אני צריך מינוי נושא משרה של הפניקס",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_225",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אני רוצה לראות אירועים ועסקאות של פוקס ושיכון ובינוי ברבעון הרביעי 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-10-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_226",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אני צריך אירועים ועסקאות של שיכון ובינוי במרץ 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-03-01",
+          "end_date": "2020-03-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_227",
+      "description": "Two companies without timeframe",
+      "user_input": "תציג לי תביעות של אל על וגם אלוני",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_228",
+      "description": "Two companies without timeframe",
+      "user_input": "תראה לי גיוס חוב של ישראכרט וגם שיכון",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_229",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אני מחפש תוצאות הנפקה של אלוני חץ וגם מליסרון ברבעון 3 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "מליסרון"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-01",
+          "end_date": "2022-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_230",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אני צריך החלטות בית משפט של מגדל בחצי השנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 6
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_231",
+      "description": "Two companies with relative timeframe (day)",
+      "user_input": "תראה לי זימון אסיפה כללית של בנק לאומי ואיי.סי.אל בשלושים הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "כיל"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 30
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_232",
+      "description": "Single company with explicit date range",
+      "user_input": "תראה לי אירועים ועסקאות של איי.סי.אל בין 05.01.23 ל-19.02.2023",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-05",
+          "end_date": "2023-02-19"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_233",
+      "description": "Single company with explicit date range",
+      "user_input": "אשמח לקבל פתיחת מסחר של אנלייט אנרגיה מ-25/07/2023 עד 21/08/23",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-07-25",
+          "end_date": "2023-08-21"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_234",
+      "description": "Two companies without timeframe",
+      "user_input": "אני רוצה לראות תוצאות ההנפקה של אלוני וגם שיכון",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "תוצאות הנפקה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_235",
+      "description": "Single company without timeframe",
+      "user_input": "אני רוצה לראות מצגות של נייס",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_236",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "תציג לי הנפקה לציבור של אשטרום וגם פז נפט מהרבעון האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "פז נפט"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_237",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אני צריך תביעות של פז בשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_238",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "תראה לי גיוס הון של דיסקונט ברבעון 4 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-10-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_239",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "תראה לי מינוי דירקטור של אשטרום וגם מגדל ברבעון 4 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "מגדל"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-10-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_240",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אני צריך גיוס הון של הפניקס בשנתיים האחרונות",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_241",
+      "description": "Single company with specific calendar year",
+      "user_input": "תציג לי גיוס הון של דיסקונט השקעות משנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_242",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "אני רוצה לראות תביעות של אנלייט אנרגיה ואשטרום מהמאי 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "אשטרום"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-05-01",
+          "end_date": "2020-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_243",
+      "description": "Single company with explicit date range",
+      "user_input": "אשמח לקבל גיוס הון של מליסרון בין 12.01.20 ל-03.04.20",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-12",
+          "end_date": "2020-04-03"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_244",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לראות מינוי נושא משרה של בנק לאומי",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_245",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אפשר לראות הזמנה לאסיפה כללית של הפניקס ופז ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "פז נפט"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_246",
+      "description": "Two companies with relative timeframe (week)",
+      "user_input": "אני מחפש דיבידנד של הפניקס וגם טבע בשבועיים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "טבע"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_247",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש פתיחת מסחר של בזק משנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_248",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לראות תשקיפים של בנק לאומי",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_249",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לראות דרוג של בנק לאומי",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_250",
+      "description": "Two companies without timeframe",
+      "user_input": "האם יש החזקות בעלי עניין של אשטרום וגם מליסרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום",
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_251",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אפשר לקבל אירועים ועסקאות של אל ופז בשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על",
+          "פז נפט"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_252",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אני צריך דירוג של שופרסל בשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_253",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אשמח לקבל גיוס הון של נייס ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_254",
+      "description": "Two companies without timeframe",
+      "user_input": "אני רוצה לראות תביעות של הפניקס וגם מליסרון",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס",
+          "מליסרון"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_255",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש הנפקה לציבור של ישראכרט משנת 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_256",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "תציג לי החזקות בעל השליטה של נייס בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_257",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אני מחפש מצגת של אלוני וICL בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "כיל"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_258",
+      "description": "Two companies with explicit date range",
+      "user_input": "אשמח לקבל מצגות של בזק וגם פוקס בין 03.06.2020 ל-04.09.2020",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "פוקס"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-06-03",
+          "end_date": "2020-09-04"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_259",
+      "description": "Two companies with explicit date range",
+      "user_input": "תציג לי תשקיף של בנק לאומי וגם פוקס בטווח שבין 12.03.20 ל-15.06.20",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי",
+          "פוקס"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-03-12",
+          "end_date": "2020-06-15"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_260",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אפשר לקבל זימון אסיפה כללית של אנלייט אנרגיה בשבעת הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 7
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_261",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "האם יש זימון אסיפה כללית של אשטרום בחודש נובמבר 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-11-01",
+          "end_date": "2021-11-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_262",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לראות החלטת בית משפט של פוקס משנת 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-01-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_263",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אשמח לקבל מצגת של מגדל במאי 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "מגדל"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-05-01",
+          "end_date": "2019-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_264",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "האם יש מינוי נושא משרה של פועלים ב-6 החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק הפועלים"
+        ],
+        "report_types": [
+          "מינוי נושא משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 6
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_265",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "אפשר לקבל החזקות בעל השליטה של בנק לאומי מהמאי 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-05-01",
+          "end_date": "2024-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_266",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אני רוצה לראות החזקות נושאי משרה של אנלייט אנרגיה ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_267",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "האם יש החזקות בעל שליטה של הפניקס בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_268",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "האם יש תשקיף של ישראכרט בחצי השנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "תשקיף"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 6
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_269",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני צריך הנפקה של הפניקס בשנת 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "הנפקה לציבור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-01-01",
+          "end_date": "2020-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_270",
+      "description": "Single company with relative timeframe (day)",
+      "user_input": "אני רוצה לראות זימון אסיפה כללית של הפניקס ב-30 הימים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "זימון אסיפה כללית"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "day",
+          "value": 30
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_271",
+      "description": "Two companies with relative quarter timeframe",
+      "user_input": "אפשר לראות דוח חצי שנתי של בזק והחשמל בשני הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "בזק",
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_272",
+      "description": "Single company with explicit quarter/year",
+      "user_input": "אפשר לראות מינוי דירקטור של אלביט מערכות ברבעון השני של 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-04-01",
+          "end_date": "2023-06-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_273",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אני מחפש החזקות של נושאי משרה של אשטרום בשנה האחרונה",
+      "expected_llm_output": {
+        "company_names": [
+          "אשטרום"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_274",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אשמח לקבל אירועים ועסקאות של הפניקס ב-2 השבועות האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_275",
+      "description": "Two companies with explicit date range",
+      "user_input": "אשמח לקבל דוחות תקופתיים של החשמל וגם פז מ-11/02/19 עד 22.02.19",
+      "expected_llm_output": {
+        "company_names": [
+          "חברת החשמל",
+          "פז נפט"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-02-11",
+          "end_date": "2019-02-22"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_276",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש החלטת בית-המשפט של טבע בטווח שבין 07.08.20 ל-13/09/2020",
+      "expected_llm_output": {
+        "company_names": [
+          "טבע"
+        ],
+        "report_types": [
+          "החלטת בית משפט"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-08-07",
+          "end_date": "2020-09-13"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_277",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "האם יש מצגת של פוקס ב-2 השנים האחרונות",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "מצגת"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_278",
+      "description": "Two companies with explicit date range",
+      "user_input": "אני צריך החזקות של נושאי משרה של פז ושופרסל בין 07.09.20 ל-27.11.2020",
+      "expected_llm_output": {
+        "company_names": [
+          "פז נפט",
+          "שופרסל"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-09-07",
+          "end_date": "2020-11-27"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_279",
+      "description": "Single company with relative timeframe (year)",
+      "user_input": "אפשר לראות החזקות בעלי ענין של מליסרון בשנתיים האחרונות",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "year",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_280",
+      "description": "Single company with Hebrew month timeframe",
+      "user_input": "תראה לי מינוי מנכ\"ל של מליסרון מהאוקטובר 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "מליסרון"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-10-01",
+          "end_date": "2022-10-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_281",
+      "description": "Single company with relative timeframe (month)",
+      "user_input": "אני מחפש דיבידנדים של ישראכרט בשלושת החודשים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "ישראכרט"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "month",
+          "value": 3
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_282",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תציג לי דוחות חצי שנתיים של אנלייט וגם בזק מהאוגוסט 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "בזק"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-08-01",
+          "end_date": "2023-08-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_283",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "תראה לי אירועים ועסקאות של דיסקונט ושיכון ובינוי מהמאי 2020",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות",
+          "שיכון ובינוי"
+        ],
+        "report_types": [
+          "אירועים ועסקאות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2020-05-01",
+          "end_date": "2020-05-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_284",
+      "description": "Single company with specific calendar year",
+      "user_input": "האם יש פיצול חברה של פוקס לשנת 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "פוקס"
+        ],
+        "report_types": [
+          "פיצול פעילות/חברה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-01",
+          "end_date": "2022-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_285",
+      "description": "Single company with explicit date range",
+      "user_input": "האם יש דרוג של נייס בין 24/08/2022 ל-12/11/2022",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "דרוג"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-08-24",
+          "end_date": "2022-11-12"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_286",
+      "description": "Single company with specific calendar year",
+      "user_input": "אפשר לקבל החזקות בעל שליטה של לאומי בשנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "בנק לאומי"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_287",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "אשמח לקבל רבעון שני של אלביט ונייס באוגוסט 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "אלביט מערכות",
+          "נייס"
+        ],
+        "report_types": [
+          "דוח רבעון 2/חצי שנתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-08-01",
+          "end_date": "2024-08-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_288",
+      "description": "Two companies with specific calendar year",
+      "user_input": "אני צריך החזקות בעלי ענין של נייס וגם פוקס משנת 2024",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס",
+          "פוקס"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_289",
+      "description": "Two companies without timeframe",
+      "user_input": "אני צריך החזקות בעלי שליטה של דיסקונט וגם חברת החשמל",
+      "expected_llm_output": {
+        "company_names": [
+          "דיסקונט השקעות",
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "החזקות בעלי שליטה"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_290",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אני צריך מינוי מנכ\"ל של אנלייט בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה"
+        ],
+        "report_types": [
+          "מינוי מנכ\"ל"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_291",
+      "description": "Single company without timeframe",
+      "user_input": "תראה לי פתיחת המסחר של הפניקס",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "פתיחת מסחר"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_292",
+      "description": "Single company with specific calendar year",
+      "user_input": "תראה לי גיוס חוב של שופרסל בשנת 2019",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "גיוס הון/חוב"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-01-01",
+          "end_date": "2019-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_293",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש הדוחות התקופתיים של הפניקס בטווח שבין 05/03/19 ל-12/03/19",
+      "expected_llm_output": {
+        "company_names": [
+          "הפניקס"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2019-03-05",
+          "end_date": "2019-03-12"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_294",
+      "description": "Single company with explicit date range",
+      "user_input": "אני מחפש תביעות של נייס בטווח שבין 22/01/22 ל-07.02.2022",
+      "expected_llm_output": {
+        "company_names": [
+          "נייס"
+        ],
+        "report_types": [
+          "תביעות"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-01-22",
+          "end_date": "2022-02-07"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_295",
+      "description": "Two companies with Hebrew month timeframe",
+      "user_input": "האם יש החזקות של נושאי משרה של אלוני חץ וגם פז נפט בדצמבר 2023",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ",
+          "פז נפט"
+        ],
+        "report_types": [
+          "החזקות נושאי משרה"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2023-12-01",
+          "end_date": "2023-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_296",
+      "description": "Single company without timeframe",
+      "user_input": "אפשר לקבל הדוח השנתי של כיל",
+      "expected_llm_output": {
+        "company_names": [
+          "כיל"
+        ],
+        "report_types": [
+          "דוח תקופתי ושנתי"
+        ],
+        "quantity": null,
+        "time_frame": null,
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_297",
+      "description": "Single company with specific calendar year",
+      "user_input": "אני מחפש דוח תקופתי של שופרסל משנת 2021",
+      "expected_llm_output": {
+        "company_names": [
+          "שופרסל"
+        ],
+        "report_types": [
+          "דוח תקופתי"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2021-01-01",
+          "end_date": "2021-12-31"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_298",
+      "description": "Single company with relative quarter timeframe",
+      "user_input": "אפשר לראות דיבידנד של אלוני ב-2 הרבעונים האחרונים",
+      "expected_llm_output": {
+        "company_names": [
+          "אלוני חץ"
+        ],
+        "report_types": [
+          "דיבידנד"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "quarter",
+          "value": 2
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_299",
+      "description": "Two companies with explicit quarter/year",
+      "user_input": "אפשר לראות החזקות בעלי עניין של אנלייט וגם החשמל ברבעון השלישי של 2022",
+      "expected_llm_output": {
+        "company_names": [
+          "אנלייט אנרגיה",
+          "חברת החשמל"
+        ],
+        "report_types": [
+          "החזקות בעלי ענין"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "start_date": "2022-07-01",
+          "end_date": "2022-09-30"
+        },
+        "error": null
+      }
+    },
+    {
+      "test_id": "BULK_300",
+      "description": "Single company with relative timeframe (week)",
+      "user_input": "אפשר לקבל מינוי דירקטור של אלעל בשבוע האחרון",
+      "expected_llm_output": {
+        "company_names": [
+          "אל על"
+        ],
+        "report_types": [
+          "מינוי דירקטור"
+        ],
+        "quantity": null,
+        "time_frame": {
+          "unit": "week",
+          "value": 1
+        },
+        "error": null
+      }
+    }
+  ]
+}

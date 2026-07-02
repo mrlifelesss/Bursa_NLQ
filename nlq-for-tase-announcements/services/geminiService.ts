@@ -1,4 +1,10 @@
-import type { AnnouncementsResponse, DataItem, Diagnostics, FilterConfig } from '../types';
+import type {
+  AnnouncementsResponse,
+  CompanyCandidateGroup,
+  DataItem,
+  Diagnostics,
+  FilterConfig,
+} from '../types';
 import { sampleData } from '../data/sampleData';
 
 const API_BASE = (import.meta.env.VITE_BACKEND_BASE ?? '').replace(/\/$/, '');
@@ -137,6 +143,20 @@ const normalizeDiagnostics = (raw: unknown): Diagnostics => {
         )
       : undefined;
 
+  const companyCandidates: CompanyCandidateGroup[] | undefined = Array.isArray(
+    source.companyCandidates
+  )
+    ? source.companyCandidates
+        .filter(isPlainRecord)
+        .map((group) => ({
+          alias: isNonEmptyString(group.alias) ? group.alias : '',
+          candidates: Array.isArray(group.candidates)
+            ? group.candidates.filter(isNonEmptyString)
+            : [],
+        }))
+        .filter((group) => group.alias && group.candidates.length > 1)
+    : undefined;
+
   const diagnostics: Diagnostics = {
     confidence: typeof source.confidence === 'number' ? source.confidence : 0,
     notes,
@@ -147,6 +167,7 @@ const normalizeDiagnostics = (raw: unknown): Diagnostics => {
       ? source.heuristicsText
       : null,
     finalText: isNonEmptyString(source.finalText) ? source.finalText : null,
+    companyCandidates,
   };
 
   return diagnostics;
