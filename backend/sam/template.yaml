@@ -8,10 +8,20 @@ Parameters:
     Default: prod
   AllowedOrigin:
     Type: String
-    Default: https://main.dfwhu4l3em50s.amplifyapp.com   # no trailing slash
   DynamoTableName:
     Type: String
     Default: "CompanyDisclosuresHebrew"  # fill with your Dynamo table name if you query it
+  CognitoUserPoolId:
+    Type: String
+    AllowedPattern: '[a-z0-9-]+_[A-Za-z0-9]+'
+  CognitoAppClientId:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9]+'
+  GeminiSecretArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^(|arn:[a-z0-9-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+)$'
+    Description: Same-region Secrets Manager ARN containing the plain Gemini API key. Leave blank for heuristics-only parsing.
 
 Globals:
   Function:
@@ -25,22 +35,40 @@ Globals:
         # DO NOT set AWS_REGION (Lambda injects it)
         CORS_ALLOW_ORIGINS: !Ref AllowedOrigin
         ANNOUNCEMENTS_TABLE: !Ref DynamoTableName
+        COGNITO_USER_POOL_ID: !Ref CognitoUserPoolId
+        COGNITO_CLIENT_ID: !Ref CognitoAppClientId
+        PORTFOLIO_BUCKET: !Ref PortfolioBucket
+        GEMINI_API_KEY: !If
+          - HasGeminiSecret
+          - !Sub '{{resolve:secretsmanager:${GeminiSecretArn}:SecretString}}'
+          - !Ref AWS::NoValue
 
 Resources:
+  PortfolioBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
   Api:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: !Ref StageName
       CorsConfiguration:
         AllowOrigins: [ !Ref AllowedOrigin ]
-        AllowMethods: [ GET, POST, PUT, DELETE, OPTIONS ]
-        AllowHeaders: [ '*' ]
+        AllowMethods: [ GET, POST, OPTIONS ]
+        AllowHeaders: [ Authorization, Content-Type ]
         MaxAge: 600
 
   AppFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: bursanlq-backend
       # <-- IMPORTANT: this template file is in backend/sam/,
       # so ".." points to the real backend/ directory.
       CodeUri: ..
@@ -54,6 +82,10 @@ Resources:
             Path: /{proxy+}
             Method: ANY
       Policies:
+        - Statement:
+            - Effect: Allow
+              Action: s3:GetObject
+              Resource: !Sub '${PortfolioBucket.Arn}/portfolio/*'
         - !If
           - HasDynamo
           - DynamoDBReadPolicy:
@@ -62,8 +94,11 @@ Resources:
 
 Conditions:
   HasDynamo: !Not [ !Equals [ !Ref DynamoTableName, "" ] ]
+  HasGeminiSecret: !Not [ !Equals [ !Ref GeminiSecretArn, '' ] ]
 
 Outputs:
+  PortfolioBucketName:
+    Value: !Ref PortfolioBucket
   HttpApiUrl:
     Description: Base URL for the HTTP API
     Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/${StageName}"

@@ -8,6 +8,7 @@ applications:
             - npm ci --prefix nlq-for-tase-announcements
         build:
           commands:
+            - npm run check --prefix nlq-for-tase-announcements
             - npm run build --prefix nlq-for-tase-announcements
       artifacts:
         baseDirectory: nlq-for-tase-announcements/dist

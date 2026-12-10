@@ -7,15 +7,12 @@ export default defineConfig(({ mode }) => {
   const backendTarget = env.VITE_BACKEND_PROXY_TARGET || 'http://localhost:8000';
 
   const proxyRoutes = [
-    '/parse',
-    '/queries',
-    '/run',
     '/filters',
     '/announcements',
     '/smart-suggestions',
     '/company-suggestions',
     '/report-suggestions',
-    '/parse-build-run',
+    '/portfolio',
     '/health',
   ];
 

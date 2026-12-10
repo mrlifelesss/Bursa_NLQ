@@ -6,14 +6,13 @@ import type { Language, Translation } from '../i18n/locales';
 interface DataTableProps {
   data: DataItem[];
   onSearch: (query: string) => void;
-  isProUser: boolean;
   lang: Language;
   t: Translation;
   watchlist?: Set<string>;
   onToggleWatchlist?: (companyName: string) => void;
 }
 
-export const DataTable: React.FC<DataTableProps> = ({ data, onSearch, isProUser, lang, t, watchlist, onToggleWatchlist }) => {
+export const DataTable: React.FC<DataTableProps> = ({ data, onSearch, lang, t, watchlist, onToggleWatchlist }) => {
   if (data.length === 0) {
     return (
       <div className="text-center py-10 text-gray-500 bg-gray-800/50 rounded-lg">
@@ -47,7 +46,6 @@ export const DataTable: React.FC<DataTableProps> = ({ data, onSearch, isProUser,
                 key={item.id} 
                 item={item} 
                 onSearch={onSearch} 
-                isProUser={isProUser} 
                 lang={lang} 
                 t={t} 
                 isWatched={watchlist?.has(item.companyName)}

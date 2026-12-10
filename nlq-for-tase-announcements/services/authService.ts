@@ -19,6 +19,52 @@ if (!CLIENT_ID) {
 
 let client: CognitoIdentityProviderClient | null = null;
 
+export type AuthSession = {
+  email: string;
+  accessToken: string;
+  expiresAt: number;
+};
+
+export const AUTH_STORAGE_KEY = 'bursa-nlq-auth-session';
+
+// Used when a browser blocks localStorage. The current tab can still sign in.
+let localSession: AuthSession | null = null;
+
+export function loadStoredSession(): AuthSession | null {
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return null;
+
+    const session: Partial<AuthSession> | null = JSON.parse(raw);
+    if (
+      typeof session?.email === 'string' && session.email &&
+      typeof session.accessToken === 'string' && session.accessToken &&
+      typeof session.expiresAt === 'number' &&
+      Number.isFinite(session.expiresAt) && session.expiresAt > Date.now()
+    ) {
+      const { email, accessToken, expiresAt } = session;
+      return { email, accessToken, expiresAt };
+    }
+    return null;
+  } catch {
+    return localSession && localSession.expiresAt > Date.now() ? localSession : null;
+  }
+}
+
+export function storeSession(session: AuthSession | null): void {
+  localSession = session;
+  try {
+    if (session) {
+      const { email, accessToken, expiresAt } = session;
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ email, accessToken, expiresAt }));
+    } else {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    }
+  } catch {
+    // Keep the in-memory session for the current tab.
+  }
+}
+
 export interface SignUpPayload {
   email: string;
   password: string;

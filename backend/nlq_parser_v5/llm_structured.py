@@ -35,6 +35,7 @@ except Exception:  # pragma: no cover
     genai = None
     types = None
 
+from .llm import _get_genai_api_key
 from .models import QueryParseResult
 from .reports import _load_title_events
 from .text_utils import _normalize_text, _unique_preserve
@@ -186,7 +187,7 @@ def _result_from_payload(
 def _get_client():
     if genai is None:
         return None
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    api_key = _get_genai_api_key()
     if not api_key:
         # fall back to the repo's credential file convention
         cred = Path(__file__).resolve().parents[2] / "credentials" / "gemini.txt"

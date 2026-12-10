@@ -1,20 +1,26 @@
 from pathlib import Path
 import os
 import sys
-from fastapi import FastAPI, HTTPException, Query
+from time import sleep
+from urllib.parse import urlsplit
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Any, Dict, Iterable, List, Literal, Optional, Tuple
+from mangum import Mangum
+from pydantic import BaseModel, Field
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 from decimal import Decimal
-from copy import deepcopy
 from datetime import date, datetime
 import re, unicodedata
 import json
 
-try:
-    import boto3  # noqa: F401
-except ImportError:
-    raise HTTPException(status_code=500, detail="boto3 is not installed. pip install boto3")
+import boto3
+
+if __package__:
+    from .member_auth import require_member
+    from .portfolio import canonical_report_id, portfolio_links, router as portfolio_router
+else:
+    from member_auth import require_member
+    from portfolio import canonical_report_id, portfolio_links, router as portfolio_router
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -25,8 +31,6 @@ from nlq_parser_v5 import (
     DynamoSchemaConfig,
     QueryParseResult,
     build_dynamodb_queries,
-    build_single_query_string,
-    BuiltQuery,
 )
 from nlq_parser_v5.text_utils import _load_aliases_from_json
 
@@ -130,6 +134,13 @@ except Exception as e:
 
 app = FastAPI()
 
+
+def _prevent_member_caching(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+member_router = APIRouter(dependencies=[Depends(require_member), Depends(_prevent_member_caching)])
+
 def _company_name_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
     return _suggest_from_lookup(_company_alias_lookup, term, limit)
 
@@ -168,7 +179,7 @@ def _smart_suggestions(term: str, limit: int) -> List[Dict[str, str]]:
                 break
     return results
 
-@app.get("/company-suggestions")
+@member_router.get("/company-suggestions")
 def company_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     term = (q or "").strip()
     if not term:
@@ -176,7 +187,7 @@ def company_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     matches = _company_name_suggestions(term, limit)
     return {"suggestions": matches}
 
-@app.get("/report-suggestions")
+@member_router.get("/report-suggestions")
 def report_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     term = (q or "").strip()
     if not term:
@@ -184,7 +195,7 @@ def report_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     matches = _report_type_suggestions(term, limit)
     return {"suggestions": matches}
 
-@app.get("/smart-suggestions")
+@member_router.get("/smart-suggestions")
 def smart_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     term = (q or "").strip()
     if not term:
@@ -192,26 +203,19 @@ def smart_suggestions(q: str = Query(""), limit: int = Query(8, ge=1, le=50)):
     matches = _smart_suggestions(term, limit)
     return {"suggestions": matches}
 
-# Allow your React dev site
+_allowed_origins = os.getenv("CORS_ALLOW_ORIGINS")
+if _allowed_origins is None:
+    _allowed_origins = "" if os.getenv("ENV") == "production" else (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:5173,http://127.0.0.1:5173"
+    )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173","http://10.100.102.28:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[origin.strip() for origin in _allowed_origins.split(",") if origin.strip()],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
-
-def _json_safe(value: Any) -> Any:
-    """Convert Decimal and nested types to JSON-friendly values."""
-    if isinstance(value, Decimal):
-        if value == value.to_integral_value():
-            return int(value)
-        return float(value)
-    if isinstance(value, dict):
-        return {k: _json_safe(v) for k, v in value.items()}
-    if isinstance(value, (list, tuple, set)):
-        return [_json_safe(v) for v in value]
-    return value
 
 
 def _coerce_str(value: Any) -> Optional[str]:
@@ -285,12 +289,9 @@ def _company_candidates_from_parse_result(parsed: QueryParseResult) -> List[Dict
 def _diagnostics_from_parse_result(parsed: QueryParseResult) -> Dict[str, Any]:
     return {
         'confidence': parsed.confidence,
-        'notes': parsed.notes,
         'error': parsed.error,
         'matchedCompanyAliases': parsed.matched_company_aliases,
         'matchedReportAliases': parsed.matched_report_aliases,
-        'heuristicsText': parsed.heuristics_understood_text,
-        'finalText': parsed.final_understood_text,
         'companyCandidates': _company_candidates_from_parse_result(parsed),
     }
 
@@ -347,6 +348,17 @@ def _build_stock_graph_link(item: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _public_link(value: Optional[str]) -> str:
+    if value:
+        try:
+            parsed = urlsplit(value)
+            if parsed.scheme in {"https", "http"} and parsed.hostname:
+                return value
+        except ValueError:
+            pass
+    return "#"
+
+
 def _map_item_to_data_item(item: Dict[str, Any], idx: int) -> Dict[str, Any]:
     company = (
         _coerce_str(item.get('issuerName'))
@@ -375,13 +387,14 @@ def _map_item_to_data_item(item: Dict[str, Any], idx: int) -> Dict[str, Any]:
         or ''
     )
 
-    doc_link = _extract_doc_link(item) or '#'
-    company_info_link = _build_company_info_link(item) or '#'
-    stock_graph_link = _build_stock_graph_link(item) or '#'
-    pro_summary_link = _coerce_str(item.get('pro_url') or item.get('proUrl') or item.get('analysis_url')) or doc_link
+    doc_link = _public_link(_extract_doc_link(item))
+    company_info_link = _public_link(_build_company_info_link(item))
+    stock_graph_link = _public_link(_build_stock_graph_link(item))
+    pro_summary_link = _public_link(_coerce_str(item.get('pro_url') or item.get('proUrl') or item.get('analysis_url')))
 
     return {
         'id': idx,
+        'reportId': _coerce_str(item.get('reportId')),
         'companyName': company,
         'announcementType': announcement_type,
         'announcementDate': announcement_date,
@@ -390,406 +403,146 @@ def _map_item_to_data_item(item: Dict[str, Any], idx: int) -> Dict[str, Any]:
         'webLink': doc_link,
         'companyInfoLink': company_info_link,
         'stockGraphLink': stock_graph_link,
-        'proSummaryLink': pro_summary_link or '#',
+        'proSummaryLink': pro_summary_link if pro_summary_link != '#' else doc_link,
     }
 
-class ParseReq(BaseModel):
-    query: str
+
+class SearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=2000)
     auto_expand_aliases: bool = True
     force_absolute_timeframe: bool = True
-    test_today: str | None = None  # "YYYY-MM-DD" to mimic NLQ_TEST_TODAY
-
-class QueryReq(BaseModel):
-    query: str
-    auto_expand_aliases: bool = True
-    force_absolute_timeframe: bool = True
-    test_today: Optional[str] = None
-    # Disambiguation: when the previous response reported companyCandidates,
-    # the client re-queries with the chosen issuer(s) here; replaces the
-    # parsed companies without re-running disambiguation.
-    companies_override: Optional[List[str]] = None
-
-    table_name: str = "CompanyDisclosuresHebrew"
-    pk_attr: str = "issuerName"
-    sk_attr: Optional[str] = "publicationDate"
-    date_format: Literal["iso_date","iso_datetime","epoch_seconds","epoch_millis"] = "iso_date"
-    report_type_attr: Optional[str] = "events"
-    report_type_is_list: bool = False
-    report_type_match: Literal["auto","scalar","list","map_keys"] = "map_keys"
-    scan_descending: bool = True
-
-    # optional GSIs
-    gsi_name_by_report_type: str | None = "form_type-publicationDate-index"
-    gsi_pk_attr: str | None = "form_type"
-    gsi_sk_attr: str | None = "publicationDate"
-
-    gsi_name_by_date: str | None = "Sort-By-Dates-Index"
-    gsi_date_pk_attr: str | None = "dummy"
-    gsi_date_pk_value: str | None = "1"
 
 
-class RunReq(QueryReq):
-    # extend QueryReq with run settings
-    mode: Literal["api","partiql"] = "api"
-    aws_region: str = "us-east-1"
-    aws_profile: Optional[str] = None
-    endpoint_url: Optional[str] = None
-    max_items: int = 50
-    
-class AnnouncementsReq(RunReq):
-    include_raw: bool = False
+class AnnouncementsRequest(SearchRequest):
+    companies_override: list[str] | None = Field(default=None, max_length=50)
+    max_items: int = Field(default=50, ge=1, le=500)
 
-class ParseBuildRunReq(RunReq):
-    """Same fields as RunReq (inherits), so we can reuse validation & defaults."""
-    pass
+
+def _parse_search(req: SearchRequest) -> QueryParseResult:
+    return parse_nlq(
+        req.query,
+        company_aliases,
+        report_aliases,
+        auto_expand_aliases=req.auto_expand_aliases,
+        force_absolute_timeframe=req.force_absolute_timeframe,
+    )
+
+
+def _announcements_schema() -> DynamoSchemaConfig:
+    return DynamoSchemaConfig(
+        table_name=os.getenv("ANNOUNCEMENTS_TABLE", "CompanyDisclosuresHebrew"),
+        pk_attr="issuerName",
+        sk_attr="publicationDate",
+        report_type_attr="events",
+        report_type_match="map_keys",
+        gsi_name_by_report_type=os.getenv("ANNOUNCEMENTS_FORM_INDEX", "form_type-publicationDate-index"),
+        gsi_pk_attr="form_type",
+        gsi_sk_attr="publicationDate",
+        gsi_name_by_date=os.getenv("ANNOUNCEMENTS_DATE_INDEX", "Sort-By-Dates-Index"),
+        gsi_date_pk_attr="dummy",
+        gsi_date_pk_value=os.getenv("ANNOUNCEMENTS_DATE_PARTITION", "1"),
+    )
+
+
+def _hydrate_index_rows(dynamodb: Any, cfg: DynamoSchemaConfig, items: list[dict]) -> list[dict]:
+    """Recover filing IDs and metadata from the base table when a GSI omits reportId."""
+    key_names = [attr for attr in (cfg.pk_attr, cfg.sk_attr) if attr]
+
+    def key_tuple(item: dict) -> tuple:
+        return tuple(item.get(name) for name in key_names)
+
+    keys = {
+        key_tuple(item): {name: item[name] for name in key_names}
+        for item in items
+        if not item.get("reportId") and all(name in item for name in key_names)
+    }
+    base_items = {}
+    unique_keys = list(keys.values())
+    for start in range(0, len(unique_keys), 100):
+        request = {cfg.table_name: {"Keys": unique_keys[start:start + 100]}}
+        for attempt in range(3):
+            if attempt:
+                sleep(0.05 * 2 ** (attempt - 1))
+            result = dynamodb.batch_get_item(RequestItems=request)
+            base_items.update({
+                key_tuple(item): item
+                for item in result.get("Responses", {}).get(cfg.table_name, [])
+            })
+            request = result.get("UnprocessedKeys", {})
+            if not request:
+                break
+
+    return [item if item.get("reportId") else {**item, **base_items.get(key_tuple(item), {})} for item in items]
+
+
+def _query_announcements(parsed: QueryParseResult, max_items: int) -> list[dict]:
+    cfg = _announcements_schema()
+    built = build_dynamodb_queries(parsed, cfg)
+    if not built:
+        return []
+
+    region = os.getenv("ANNOUNCEMENTS_REGION") or os.getenv("AWS_REGION") or "us-east-1"
+    dynamodb = boto3.session.Session(region_name=region).resource("dynamodb")
+    table = dynamodb.Table(cfg.table_name)
+    items = []
+    for query in built:
+        params = {name: value for name, value in query.api_params.items() if name != "TableName"}
+        while len(items) < max_items:
+            response = table.query(**params)
+            page = (response.get("Items") or [])[:max_items - len(items)]
+            if params.get("IndexName"):
+                page = _hydrate_index_rows(dynamodb, cfg, page)
+            items.extend(page)
+            last_key = response.get("LastEvaluatedKey")
+            if not last_key:
+                break
+            params["ExclusiveStartKey"] = last_key
+        if len(items) >= max_items:
+            break
+    return items
+
 
 @app.get("/health")
 def health():
     return {"ok": True}
 
 
-@app.post("/parse")
-def parse(req: ParseReq):
-    # mimic Streamlit env override
-    if req.test_today:
-        os.environ["NLQ_TEST_TODAY"] = req.test_today
-    result = parse_nlq(
-        req.query,
-        company_aliases,
-        report_aliases,
-        auto_expand_aliases=req.auto_expand_aliases,
-        force_absolute_timeframe=req.force_absolute_timeframe,
-    )
-    return result.model_dump(mode="json")
-
-@app.post("/filters")
-def extract_filters(req: ParseReq):
-    if req.test_today:
-        os.environ["NLQ_TEST_TODAY"] = req.test_today
-    parsed = parse_nlq(
-        req.query,
-        company_aliases,
-        report_aliases,
-        auto_expand_aliases=req.auto_expand_aliases,
-        force_absolute_timeframe=req.force_absolute_timeframe,
-    )
+@member_router.post("/filters")
+def extract_filters(req: SearchRequest):
+    parsed = _parse_search(req)
     return {
         "filters": _filters_from_parse_result(parsed),
         "diagnostics": _diagnostics_from_parse_result(parsed),
-        "raw": parsed.model_dump(mode="json"),
     }
 
 
-@app.post("/queries")
-def build_queries(req: QueryReq):
-    if req.test_today:
-        os.environ["NLQ_TEST_TODAY"] = req.test_today
-
-    # 1) parse
-    parsed = parse_nlq(
-        req.query,
-        company_aliases,
-        report_aliases,
-        auto_expand_aliases=req.auto_expand_aliases,
-        force_absolute_timeframe=req.force_absolute_timeframe,
-    )
-
-    # 2) build dynamo queries
-    cfg = DynamoSchemaConfig(
-        table_name=req.table_name,
-        pk_attr=req.pk_attr,
-        sk_attr=req.sk_attr,
-        date_format=req.date_format,
-        report_type_attr=req.report_type_attr,
-        report_type_is_list=req.report_type_is_list,
-        report_type_match=req.report_type_match,
-        scan_descending=req.scan_descending,
-        gsi_name_by_report_type=req.gsi_name_by_report_type,
-        gsi_pk_attr=req.gsi_pk_attr,
-        gsi_sk_attr=req.gsi_sk_attr,
-        gsi_name_by_date=req.gsi_name_by_date,
-        gsi_date_pk_attr=req.gsi_date_pk_attr,
-        gsi_date_pk_value=req.gsi_date_pk_value,
-    )
-    built = build_dynamodb_queries(parsed, cfg) or []
-    rendered = build_single_query_string(parsed, cfg)
-
-    # 3) serialize for JSON
-    out = []
-    for q in built:
-        out.append({
-            "api_params": q.api_params,
-            "partiql_statement": q.partiql_statement,
-            "partiql_parameters": q.partiql_parameters,
-        })
-    return {"built": out, "rendered_partiql": rendered}
-
-@app.post("/run")
-def run_queries(req: RunReq):
-    # 0) optional test-today override
-    if req.test_today:
-        os.environ["NLQ_TEST_TODAY"] = req.test_today
-
-    # 1) parse
-    parsed = parse_nlq(
-        req.query,
-        company_aliases,
-        report_aliases,
-        auto_expand_aliases=req.auto_expand_aliases,
-        force_absolute_timeframe=req.force_absolute_timeframe,
-    )
-
-    # 1b) client-side disambiguation: pin the chosen issuer(s)
+@member_router.post("/announcements")
+def announcements(req: AnnouncementsRequest):
+    parsed = _parse_search(req)
     if req.companies_override:
-        parsed.companies = [c for c in req.companies_override if c and c.strip()]
-        parsed.notes.append(f"companies:override_from_client:{parsed.companies}")
+        pinned = [company.strip() for company in req.companies_override if company.strip()]
+        if pinned:
+            parsed.companies = pinned
 
-    # 2) build queries
-    cfg = DynamoSchemaConfig(
-        table_name=req.table_name,
-        pk_attr=req.pk_attr,
-        sk_attr=req.sk_attr,
-        date_format=req.date_format,
-        report_type_attr=req.report_type_attr,
-        report_type_is_list=req.report_type_is_list,
-        report_type_match=req.report_type_match,
-        scan_descending=req.scan_descending,
-        gsi_name_by_report_type=req.gsi_name_by_report_type,
-        gsi_pk_attr=req.gsi_pk_attr,
-        gsi_sk_attr=req.gsi_sk_attr,
-        gsi_name_by_date=req.gsi_name_by_date,
-        gsi_date_pk_attr=req.gsi_date_pk_attr,
-        gsi_date_pk_value=req.gsi_date_pk_value,
-    )
-    built = build_dynamodb_queries(parsed, cfg) or []
-    rendered = build_single_query_string(parsed, cfg)
-    parsed_json = parsed.model_dump(mode="json")
-    if not built:
-        return {
-            "items": [], "fetched": 0,
-            "parsed": parsed_json, "rendered_partiql": rendered,
-            "note": "No queries built (missing entities or error).",
-        }
-
-    # 3) run them
-
-    sess_kwargs: Dict[str, Any] = {}
-    if req.aws_profile:
-        sess_kwargs["profile_name"] = req.aws_profile
-    if req.aws_region:
-        sess_kwargs["region_name"] = req.aws_region
-    session = boto3.session.Session(**sess_kwargs)
-
-    all_items: List[Dict[str, Any]] = []
-    max_items = max(1, min(5000, req.max_items))
-
-    if req.mode.lower() == "api":
-        dynamodb = session.resource("dynamodb", endpoint_url=(req.endpoint_url or None))
-        table = dynamodb.Table(cfg.table_name)
-        for q in built:
-            if len(all_items) >= max_items:
-                break
-            params = deepcopy(q.api_params)
-            params.pop("TableName", None)  # Table.query doesn't accept TableName
-            resp = table.query(**params)
-            items = resp.get("Items", []) or []
-            remaining = max_items - len(all_items)
-            all_items.extend(items[:remaining])
-            while ("LastEvaluatedKey" in resp) and (len(all_items) < max_items):
-                params["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
-                resp = table.query(**params)
-                items = resp.get("Items", []) or []
-                remaining = max_items - len(all_items)
-                if remaining <= 0:
-                    break
-                all_items.extend(items[:remaining])
-            if len(all_items) >= max_items:
-                break
-    else:
-        client = session.client("dynamodb", endpoint_url=(req.endpoint_url or None))
-        from boto3.dynamodb.types import TypeSerializer, TypeDeserializer
-        ser = TypeSerializer(); deser = TypeDeserializer()
-
-        def _deser_item(av_item):
-            return {k: deser.deserialize(v) for k, v in (av_item or {}).items()}
-
-        for q in built:
-            if len(all_items) >= max_items:
-                break
-            params = [ser.serialize(p) for p in (q.partiql_parameters or [])]
-            resp = client.execute_statement(Statement=q.partiql_statement, Parameters=params)
-            items = [_deser_item(it) for it in resp.get("Items", [])]
-            remaining = max_items - len(all_items)
-            all_items.extend(items[:remaining])
-            while ("NextToken" in resp) and (len(all_items) < max_items):
-                resp = client.execute_statement(Statement=q.partiql_statement, Parameters=params, NextToken=resp["NextToken"])
-                items = [_deser_item(it) for it in resp.get("Items", [])]
-                remaining = max_items - len(all_items)
-                if remaining <= 0:
-                    break
-                all_items.extend(items[:remaining])
-            if len(all_items) >= max_items:
-                break
-
-    safe = _json_safe(all_items)
+    rows = _query_announcements(parsed, req.max_items)
+    items = [_map_item_to_data_item(row, idx) for idx, row in enumerate(rows, start=1)]
+    links = {}
+    if any(item["reportId"] for item in items):
+        try:
+            links = portfolio_links()
+        except HTTPException as error:
+            if error.status_code != 503:
+                raise
+    for item in items:
+        item["portfolioUrl"] = links.get(canonical_report_id(item["reportId"]))
     return {
-        "items": safe,
-        "fetched": len(safe),
-        "parsed": parsed_json,
-        "rendered_partiql": rendered,
-    }
-
-@app.post("/announcements")
-def announcements(req: AnnouncementsReq):
-    run_result = run_queries(req)
-    parsed_payload = run_result.get("parsed") or {}
-    try:
-        parsed = QueryParseResult.model_validate(parsed_payload)
-    except Exception:
-        parsed = QueryParseResult()
-    items = run_result.get("items") or []
-    mapped_items = [
-        _map_item_to_data_item(item, idx)
-        for idx, item in enumerate(items, start=1)
-    ]
-    response = {
-        "items": mapped_items,
-        "fetched": run_result.get("fetched", len(mapped_items)),
+        "items": items,
+        "fetched": len(items),
         "filters": _filters_from_parse_result(parsed),
         "diagnostics": _diagnostics_from_parse_result(parsed),
-        "renderedPartiql": run_result.get("rendered_partiql"),
     }
-    if req.include_raw:
-        response["rawItems"] = items
-        response["builtQueries"] = run_result.get("built")
-        response["parsed"] = parsed_payload
-    return response
 
 
-@app.post("/parse-build-run")
-def parse_build_run(req: ParseBuildRunReq):
-    # 1) Parse (use your env override if you want to support test_today)
-    parsed = parse_nlq(
-        req.query,
-        company_aliases,
-        report_aliases,
-        auto_expand_aliases=req.auto_expand_aliases,
-        force_absolute_timeframe=req.force_absolute_timeframe,
-    )
-
-    # 2) Build
-    cfg = DynamoSchemaConfig(
-        table_name=req.table_name,
-        pk_attr=req.pk_attr,
-        sk_attr=req.sk_attr,
-        date_format=req.date_format,
-        report_type_attr=req.report_type_attr,
-        report_type_is_list=req.report_type_is_list,
-        report_type_match=req.report_type_match,
-        scan_descending=req.scan_descending,
-        gsi_name_by_report_type=req.gsi_name_by_report_type,
-        gsi_pk_attr=req.gsi_pk_attr,
-        gsi_sk_attr=req.gsi_sk_attr,
-        gsi_name_by_date=req.gsi_name_by_date,
-        gsi_date_pk_attr=req.gsi_date_pk_attr,
-        gsi_date_pk_value=req.gsi_date_pk_value,
-    )
-    built = build_dynamodb_queries(parsed, cfg) or []
-    rendered = build_single_query_string(parsed, cfg)
-
-    if not built:
-        return {
-            "parsed": parsed.model_dump(mode="json"),
-            "built": [],
-            "rendered_partiql": rendered,
-            "items": [],
-            "fetched": 0,
-            "note": "No queries built (missing entities or filters).",
-        }
-
-    # 3) Run
-    try:
-        import boto3
-    except ImportError:
-        raise HTTPException(status_code=500, detail="boto3 is not installed. pip install boto3")
-
-    session = boto3.session.Session(
-        profile_name=(req.aws_profile or None),
-        region_name=(req.aws_region or None),
-    )
-
-    all_items: List[Dict[str, Any]] = []
-    max_items = max(1, min(5000, req.max_items))
-
-    if req.mode.lower() == "api":
-        dynamodb = session.resource("dynamodb", endpoint_url=(req.endpoint_url or None))
-        table = dynamodb.Table(cfg.table_name)
-        for q in built:
-            if len(all_items) >= max_items:
-                break
-            params = deepcopy(q.api_params)
-            params.pop("TableName", None)
-            resp = table.query(**params)
-            items = resp.get("Items", []) or []
-            remaining = max_items - len(all_items)
-            all_items.extend(items[:remaining])
-            while ("LastEvaluatedKey" in resp) and (len(all_items) < max_items):
-                params["ExclusiveStartKey"] = resp["LastEvaluatedKey"]
-                resp = table.query(**params)
-                items = resp.get("Items", []) or []
-                remaining = max_items - len(all_items)
-                if remaining <= 0:
-                    break
-                all_items.extend(items[:remaining])
-            if len(all_items) >= max_items:
-                break
-    else:
-        client = session.client("dynamodb", endpoint_url=(req.endpoint_url or None))
-        from boto3.dynamodb.types import TypeSerializer, TypeDeserializer
-        ser = TypeSerializer(); deser = TypeDeserializer()
-
-        def _deser_item(av_item):
-            return {k: deser.deserialize(v) for k, v in (av_item or {}).items()}
-
-        for q in built:
-            if len(all_items) >= max_items:
-                break
-            params = [ser.serialize(p) for p in (q.partiql_parameters or [])]
-            resp = client.execute_statement(Statement=q.partiql_statement, Parameters=params)
-            items = [_deser_item(it) for it in resp.get("Items", [])]
-            remaining = max_items - len(all_items)
-            all_items.extend(items[:remaining])
-            while ("NextToken" in resp) and (len(all_items) < max_items):
-                resp = client.execute_statement(Statement=q.partiql_statement, Parameters=params, NextToken=resp["NextToken"])
-                items = [_deser_item(it) for it in resp.get("Items", [])]
-                remaining = max_items - len(all_items)
-                if remaining <= 0:
-                    break
-                all_items.extend(items[:remaining])
-            if len(all_items) >= max_items:
-                break
-
-    # If you already have _json_safe in /run, reuse it here.
-    def _json_safe(value: Any) -> Any:
-        from decimal import Decimal
-        if isinstance(value, Decimal):
-            return int(value) if value == value.to_integral_value() else float(value)
-        if isinstance(value, dict):
-            return {k: _json_safe(v) for k, v in value.items()}
-        if isinstance(value, (list, tuple, set)):
-            return [_json_safe(v) for v in value]
-        return value
-
-    return {
-        "parsed": parsed.model_dump(mode="json"),
-        "built": [
-            {
-                "api_params": q.api_params,
-                "partiql_statement": q.partiql_statement,
-                "partiql_parameters": q.partiql_parameters,
-            } for q in built
-        ],
-        "rendered_partiql": rendered,
-        "items": _json_safe(all_items),
-        "fetched": len(all_items),
-    }
+app.include_router(member_router)
+app.include_router(portfolio_router)
+handler = Mangum(app)

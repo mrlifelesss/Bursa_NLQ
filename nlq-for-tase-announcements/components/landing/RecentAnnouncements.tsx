@@ -81,7 +81,6 @@ export const RecentAnnouncements: React.FC<RecentAnnouncementsProps> = ({ onSumm
                                     onSummaryClick={onSummaryClick}
                                     onSearch={onSearch}
                                     onWatchlistClick={onWatchlistClick}
-                                    isProUser={false} // All landing page visitors are non-pro
                                     lang={lang}
                                     t={t}
                                 />

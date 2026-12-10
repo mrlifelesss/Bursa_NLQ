@@ -1,5 +1,7 @@
 export interface DataItem {
   id: number;
+  reportId?: string | null;
+  portfolioUrl?: string | null;
   companyName: string;
   announcementType: string;
   announcementDate: string; // YYYY-MM-DD format

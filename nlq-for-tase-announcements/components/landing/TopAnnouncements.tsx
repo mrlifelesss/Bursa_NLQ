@@ -12,7 +12,7 @@ interface TopAnnouncementsProps {
 }
 
 const Tags: React.FC<{ item: TopAnnouncementItem; lang: Language }> = ({ item, lang }) => {
-    const analysisTagColor = item.analysisTag === '????? ??????' ? 'bg-yellow-500/10 text-yellow-400' : 'bg-cyan-500/10 text-cyan-400';
+    const analysisTagColor = item.analysisTag === 'תדריך למשקיע' ? 'bg-yellow-500/10 text-yellow-400' : 'bg-cyan-500/10 text-cyan-400';
     
     return (
         <div className={`absolute top-4 flex flex-wrap gap-2 ${lang === 'he' ? 'left-4' : 'right-4'}`}>

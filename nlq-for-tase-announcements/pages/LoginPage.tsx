@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import type { Page } from '../App';
 import type { Language, Translation } from '../i18n/locales';
-import { GoogleIcon, FacebookIcon } from '../components/Icons';
 import { signInWithCognito, type SignInTokens } from '../services/authService';
 
 interface LoginPageProps {
-  onNavigate: (page: Page) => void;
+  onNavigate: (page: Page, options?: { email?: string }) => void;
   lang: Language;
   t: Translation['login'];
   onSignIn?: (session: SignInTokens & { email: string }) => void;
@@ -30,6 +29,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
 
     setSubmitting(true);
     setError(null);
+    setNeedsConfirmation(false);
 
     const email = formData.email.trim();
 
@@ -48,9 +48,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
       console.error('Sign-in failed', err);
       let message = t.errorGeneric;
       if (err instanceof Error) {
-        if (err.message.includes('User is not confirmed')) {
+        if (err.name === 'UserNotConfirmedException') {
           message = t.errorUnconfirmed;
-        } else if (err.message.includes('Incorrect username or password')) {
+          setNeedsConfirmation(true);
+        } else if (err.name === 'NotAuthorizedException' || err.name === 'UserNotFoundException') {
           message = t.errorInvalidCredentials;
         } else {
           message = err.message || t.errorGeneric;
@@ -62,24 +63,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
     }
   };
 
-  const handleGoogleSignIn = () => {
-    const domain = import.meta.env.VITE_COGNITO_DOMAIN;
-    const clientId = import.meta.env.VITE_COGNITO_CLIENT_ID;
-    const callback = import.meta.env.VITE_COGNITO_CALLBACK_URL;
-
-    if (!domain || !clientId || !callback) {
-      console.error('Missing Cognito hosted UI configuration for Google sign-in', { domain, clientId, callback });
-      setError(t.errorHostedUi);
-      return;
-    }
-
-    const state = encodeURIComponent(String(Date.now()));
-    const scope = encodeURIComponent('openid profile email');
-    const redirectUri = encodeURIComponent(callback);
-    const authorizeUrl = `${domain}/oauth2/authorize?identity_provider=Google&response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}&state=${state}`;
-    window.location.href = authorizeUrl;
-  };
-
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const textAlign = lang === 'he' ? 'text-right' : 'text-left';
 
   return (
@@ -94,29 +78,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
         {error && (
           <div className="rounded-md border border-red-500 bg-red-500/10 px-4 py-3 text-sm text-red-200">
             {error}
+            {needsConfirmation && (
+              <button type="button" className="mt-2 block underline" onClick={() => onNavigate('confirm', { email: formData.email.trim() })}>
+                {lang === 'he' ? 'המשך לאימות החשבון' : 'Continue to account confirmation'}
+              </button>
+            )}
           </div>
         )}
-
-        <div className="space-y-4">
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-lg font-bold transition-colors bg-white text-gray-800 hover:bg-gray-200"
-            >
-              <GoogleIcon className="h-6 w-6" />
-              <span>{t.continueWithGoogle}</span>
-            </button>
-            <button className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-lg font-bold transition-colors bg-[#1877F2] text-white hover:bg-[#166fe5]">
-              <FacebookIcon className="h-6 w-6" />
-              <span>{t.continueWithFacebook}</span>
-            </button>
-        </div>
-
-        <div className="flex items-center">
-            <hr className="flex-grow border-gray-700" />
-            <span className="mx-4 text-xs text-gray-500">{t.orLoginWithEmail}</span>
-            <hr className="flex-grow border-gray-700" />
-        </div>
 
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
@@ -150,14 +118,6 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
-            <div className="text-sm">
-              <a href="#" className="font-medium text-cyan-400 hover:text-cyan-300">
-                {t.forgotPassword}
-              </a>
-            </div>
-          </div>
-
           <div>
             <button
               type="submit"
@@ -171,7 +131,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onNavigate, lang, t, onSignIn }) 
         
         <div className="text-center text-sm text-gray-400">
           {t.noAccount}{' '}
-          <button onClick={() => onNavigate('pricing')} className="font-medium text-cyan-400 hover:text-cyan-300">
+          <button onClick={() => onNavigate('registration')} className="font-medium text-cyan-400 hover:text-cyan-300">
             {t.signUp}
           </button>
         </div>

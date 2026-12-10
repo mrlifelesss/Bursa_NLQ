@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { SearchBar } from '../components/SearchBar';
 import { DataTable } from '../components/DataTable';
 import { Spinner } from '../components/Spinner';
 import { fetchAnnouncements } from '../services/geminiService';
-import { sampleData } from '../data/sampleData';
-import type { CompanyCandidateGroup, DataItem, FilterConfig, Diagnostics } from '../types';
+import type { CompanyCandidateGroup, DataItem } from '../types';
 import type { Language, Translation } from '../i18n/locales';
 
 interface MainAppPageProps {
@@ -12,21 +11,12 @@ interface MainAppPageProps {
   t: Translation;
 }
 
-const hasActiveFilters = (filters: FilterConfig) =>
-  Boolean(
-    (filters.companyNames && filters.companyNames.length > 0) ||
-      (filters.announcementTypes && filters.announcementTypes.length > 0) ||
-      filters.startDate ||
-      filters.endDate,
-  );
-
 const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
-  const [filteredData, setFilteredData] = useState<DataItem[]>(sampleData);
+  const [filteredData, setFilteredData] = useState<DataItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
-  const [isBackendResult, setIsBackendResult] = useState<boolean>(false);
-  const [isProUser] = useState<boolean>(false); // Simulate user tier for now
+  const activeRequest = useRef<AbortController | null>(null);
+  const lastOverrides = useRef<{ companies_override?: string[] }>({});
   const [watchlist, setWatchlist] = useState<Set<string>>(new Set<string>());
   const [candidateGroups, setCandidateGroups] = useState<CompanyCandidateGroup[]>([]);
   const [selectedByAlias, setSelectedByAlias] = useState<Record<string, string | null>>({});
@@ -45,98 +35,43 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
     });
   }, []);
 
-  const applyFilters = useCallback((filters: FilterConfig = {}) => {
-    const companyNames = filters.companyNames ?? [];
-    const announcementTypes = filters.announcementTypes ?? [];
-    const startDate = filters.startDate ? new Date(filters.startDate) : null;
-    const endDate = filters.endDate ? new Date(filters.endDate) : null;
-
-    let data = [...sampleData];
-
-    if (companyNames.length > 0) {
-      data = data.filter((item) =>
-        companyNames.some((name) => item.companyName.includes(name)),
-      );
-    }
-
-    if (announcementTypes.length > 0) {
-      data = data.filter((item) =>
-        announcementTypes.some((type) => item.announcementType.includes(type)),
-      );
-    }
-
-    if (startDate) {
-      data = data.filter((item) => new Date(item.announcementDate) >= startDate);
-    }
-
-    if (endDate) {
-      data = data.filter((item) => new Date(item.announcementDate) <= endDate);
-    }
-
-    setFilteredData(data);
-    setIsBackendResult(false);
-  }, []);
-
-  const resetToSample = useCallback(() => {
-    applyFilters({});
-    setDiagnostics(null);
+  const runQuery = useCallback(async (query: string, overrides: { companies_override?: string[] } = {}) => {
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    lastOverrides.current = overrides;
+    setIsLoading(true);
     setError(null);
-    setIsBackendResult(false);
-    setCandidateGroups([]);
-    setSelectedByAlias({});
-    setLastQuery('');
-    setCurrentCompanies([]);
-  }, [applyFilters]);
-
-  const runQuery = useCallback(
-    async (query: string, overrides: Record<string, unknown> = {}) => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const { items, filters, diagnostics } = await fetchAnnouncements(query, overrides);
-        setDiagnostics(diagnostics);
-        setCandidateGroups(diagnostics.companyCandidates ?? []);
-        setCurrentCompanies(filters.companyNames ?? []);
-
-        if (items.length > 0) {
-          setFilteredData(items);
-          setIsBackendResult(true);
-          setError(diagnostics.error ?? null);
-          return;
-        }
-
-        setIsBackendResult(false);
-
-        if (hasActiveFilters(filters)) {
-          applyFilters(filters);
-        } else {
-          setFilteredData([]);
-        }
-
-        setError(diagnostics.error ?? t.main.noResults);
-      } catch (err) {
-        console.error('Error fetching announcements:', err);
-        setDiagnostics(null);
-        setIsBackendResult(false);
-        setFilteredData([]);
-        const message = err instanceof Error ? err.message : String(err);
-        setError(message || t.main.filterError);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [applyFilters, t],
-  );
+    try {
+      const { items, filters, diagnostics } = await fetchAnnouncements(query, overrides, controller.signal);
+      if (controller.signal.aborted) return;
+      setFilteredData(items);
+      setCandidateGroups(diagnostics.companyCandidates ?? []);
+      setCurrentCompanies(filters.companyNames ?? []);
+      setError(diagnostics.error ? t.main.filterError : null);
+    } catch {
+      if (controller.signal.aborted) return;
+      setFilteredData([]);
+      setCandidateGroups([]);
+      setError(t.main.filterError);
+    } finally {
+      if (!controller.signal.aborted) setIsLoading(false);
+    }
+  }, [t.main.filterError]);
 
   const handleSearch = async (query: string) => {
     const trimmed = query.trim();
-    if (!trimmed) {
-      resetToSample();
-      return;
-    }
     setLastQuery(trimmed);
     setSelectedByAlias({});
+    setCandidateGroups([]);
+    if (!trimmed) {
+      activeRequest.current?.abort();
+      setFilteredData([]);
+      setCurrentCompanies([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
     await runQuery(trimmed);
   };
 
@@ -156,9 +91,7 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
     [lastQuery, selectedByAlias, currentCompanies, runQuery],
   );
 
-  useEffect(() => {
-    resetToSample();
-  }, [resetToSample]);
+  useEffect(() => () => activeRequest.current?.abort(), []);
 
   return (
     <div className="max-w-7xl mx-auto p-4 md:p-8">
@@ -221,35 +154,23 @@ const MainAppPage: React.FC<MainAppPageProps> = ({ lang, t }) => {
               <Spinner t={t.spinner} />
             </div>
           ) : error ? (
-            <div className="text-center text-red-400 bg-red-900/20 p-4 rounded-lg">{error}</div>
-          ) : (
+            <div role="alert" className="rounded-lg bg-red-900/20 p-4 text-center text-red-300">
+              {error}
+              <button type="button" className="ms-3 underline" onClick={() => runQuery(lastQuery, lastOverrides.current)}>
+                {lang === 'he' ? 'נסו שוב' : 'Try again'}
+              </button>
+            </div>
+          ) : lastQuery ? (
             <DataTable
               data={filteredData}
               onSearch={handleSearch}
-              isProUser={isProUser}
               lang={lang}
               t={t}
               watchlist={watchlist}
               onToggleWatchlist={handleToggleWatchlist}
             />
-          )}
+          ) : null}
         </div>
-
-        {!isLoading && diagnostics && (
-          <div className="mt-4 text-sm text-gray-500 space-y-1">
-            <p>{t.main.title}: {(diagnostics.confidence * 100).toFixed(0)}%</p>
-            {diagnostics.notes.length > 0 && (
-              <p className="text-xs text-gray-400">
-                {diagnostics.notes.slice(0, 3).join(' � ')}
-                {diagnostics.notes.length > 3 ? '�' : ''}
-              </p>
-            )}
-          </div>
-        )}
-
-        {!isLoading && !error && !isBackendResult && filteredData.length === 0 && (
-          <div className="mt-4 text-center text-gray-400">{t.main.noResults}</div>
-        )}
       </main>
     </div>
   );

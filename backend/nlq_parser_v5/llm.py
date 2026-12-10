@@ -31,6 +31,11 @@ from .timeframes import _extract_timeframe
 from .text_utils import _get_today
 
 
+def _get_genai_api_key() -> str:
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    return gemini_key or os.getenv("GOOGLE_API_KEY", "").strip()
+
+
 # --- Fuzzy-canonicalization helpers (module-level, shared by LLM callers) ---
 def get_field(obj: dict, keys: List[str]) -> Optional[str]:
     for k in keys:
@@ -168,7 +173,7 @@ def _parse_with_gemma(
     if genai is None:
         return None
 
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    api_key = _get_genai_api_key()
     if not api_key:
         return None
 
@@ -253,7 +258,7 @@ def _parse_with_gemma_batch(
     if genai is None:
         return [None] * len(texts)
 
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    api_key = _get_genai_api_key()
     if not api_key:
         return [None] * len(texts)
 
