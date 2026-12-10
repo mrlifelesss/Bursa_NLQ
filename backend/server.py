@@ -545,4 +545,41 @@ def announcements(req: AnnouncementsRequest):
 
 app.include_router(member_router)
 app.include_router(portfolio_router)
-handler = Mangum(app)
+_lambda_adapter = Mangum(app)
+_EXECUTE_API_DOMAIN = re.compile(r"[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com(?:\.cn)?")
+_NAMED_STAGE = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _without_api_stage(event: dict[str, Any]) -> dict[str, Any]:
+    """Use the application path Mangum expects on native HTTP API v2 URLs."""
+    if event.get("version") != "2.0":
+        return event
+    request_context = event.get("requestContext")
+    if not isinstance(request_context, dict):
+        return event
+    domain = request_context.get("domainName")
+    stage = request_context.get("stage")
+    http = request_context.get("http")
+    if (
+        not isinstance(domain, str) or not _EXECUTE_API_DOMAIN.fullmatch(domain)
+        or not isinstance(stage, str) or not _NAMED_STAGE.fullmatch(stage)
+        or not isinstance(http, dict)
+    ):
+        return event
+
+    path = http.get("path")
+    prefix = f"/{stage}"
+    if not isinstance(path, str) or (path != prefix and not path.startswith(f"{prefix}/")):
+        return event
+    # Mangum reads requestContext.http.path for v2 events. Preserve rawPath and the caller's event.
+    return {
+        **event,
+        "requestContext": {
+            **request_context,
+            "http": {**http, "path": path[len(prefix):] or "/"},
+        },
+    }
+
+
+def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    return _lambda_adapter(_without_api_stage(event), context)

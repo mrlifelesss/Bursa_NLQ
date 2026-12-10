@@ -8,6 +8,8 @@ Parameters:
     Default: prod
   AllowedOrigin:
     Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+(:[0-9]+)?$'
+    ConstraintDescription: Enter the frontend HTTPS origin without a trailing slash or path.
   DynamoTableName:
     Type: String
     Default: "CompanyDisclosuresHebrew"  # fill with your Dynamo table name if you query it
