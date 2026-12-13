@@ -25,6 +25,13 @@ type ReportDetail = Preview & {
     tier3_professional_analysis?: string | null;
   };
 };
+type PreviewCatalog = {
+  release: string;
+  published_at?: string | null;
+  earliest_filing_date?: string | null;
+  latest_filing_date?: string | null;
+  reports: Preview[];
+};
 type Props = {
   lang: Language;
   active: boolean;
@@ -97,9 +104,39 @@ function ErrorNotice({ message, retryLabel, retry }: { message: string; retryLab
   );
 }
 
+function CatalogDates({ catalog, lang }: { catalog: PreviewCatalog; lang: Language }) {
+  const { earliest_filing_date: earliest, latest_filing_date: latest, published_at: published } = catalog;
+  if ((!earliest || !latest) && !published) return null;
+
+  const t = copy[lang];
+  const locale = lang === 'he' ? 'he-IL' : 'en-GB';
+  const filingDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const publishDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' });
+  return (
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-300">
+      {earliest && latest && (
+        <div className="flex flex-wrap gap-x-2">
+          <dt>{t.filingDateRange}</dt>
+          <dd className="font-medium text-gray-100">
+            <bdi>{filingDate.formatRange(new Date(earliest), new Date(latest))}</bdi>
+          </dd>
+        </div>
+      )}
+      {published && (
+        <div className="flex flex-wrap gap-x-2">
+          <dt>{t.publishedDate}</dt>
+          <dd className="font-medium text-gray-100">
+            <time dateTime={published}><bdi>{publishDate.format(new Date(published))}</bdi></time>
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 export default function PortfolioPage({ lang, active, report, backPath, signedIn, onSignIn, onNavigate, onBackFromReport }: Props) {
   const t = copy[lang];
-  const { data, error, retry } = usePortfolioData<{ release: string; reports: Preview[] }>('/portfolio/previews', false, active);
+  const { data, error, retry } = usePortfolioData<PreviewCatalog>('/portfolio/previews', false, active);
   const preview = report && data?.reports.find((item) =>
     item.form_slug === report.formSlug && item.page_id === report.pageId);
 
@@ -109,7 +146,10 @@ export default function PortfolioPage({ lang, active, report, backPath, signedIn
         <InternalLink path={backPath} navigate={onBackFromReport} className={linkClass}>{backPath === '/search' ? t.backToSearch : t.back}</InternalLink>
       ) : (
         <header className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-3xl font-bold text-white sm:text-4xl">{t.heading}</h1>
+          <div className="space-y-2">
+            <h1 className="text-3xl font-bold text-white sm:text-4xl">{t.heading}</h1>
+            {data && <CatalogDates catalog={data} lang={lang} />}
+          </div>
           <InternalLink path={signedIn ? '/search' : '/login?returnTo=%2Fsearch'} navigate={onNavigate} className={buttonClass}>
             {signedIn ? t.ask : t.signInToSearch}
           </InternalLink>

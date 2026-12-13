@@ -524,7 +524,7 @@ def announcements(req: AnnouncementsRequest):
         if pinned:
             parsed.companies = pinned
 
-    rows = _query_announcements(parsed, req.max_items)
+    rows = _query_announcements(parsed, req.max_items) if not parsed.error else []
     items = [_map_item_to_data_item(row, idx) for idx, row in enumerate(rows, start=1)]
     links = {}
     if any(item["reportId"] for item in items):

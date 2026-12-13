@@ -1,6 +1,7 @@
 import io
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -16,14 +17,17 @@ from backend.publish_portfolio import activate_release, publish_release, validat
 class MemoryS3:
     def __init__(self):
         self.objects = {}
+        self.timestamps = {}
+        self.now = datetime(2026, 12, 10, 16, 30, tzinfo=timezone.utc)
         self.fail_upload = False
         self.signed_keys = []
 
     def put_object(self, *, Bucket, Key, Body, **_):
         self.objects[Bucket, Key] = Body
+        self.timestamps[Bucket, Key] = self.now
 
     def get_object(self, *, Bucket, Key):
-        return {"Body": io.BytesIO(self.objects[Bucket, Key])}
+        return {"Body": io.BytesIO(self.objects[Bucket, Key]), "LastModified": self.timestamps.get((Bucket, Key))}
 
     def head_object(self, *, Bucket, Key):
         self.objects[Bucket, Key]
@@ -120,6 +124,32 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(self.client.get(f"{path}/pdf").json(), {"url": "https://pdf.example/signed"})
         self.assertEqual(self.s3.signed_keys, [(f"portfolio/releases/{release}/reports/t049/H123.pdf", 300)])
         self.assertEqual(self.client.get("/portfolio/reports/t049/H404").status_code, 404)
+
+    def test_public_archive_dates_come_from_the_active_catalog(self):
+        date_values = ("2026-11-01", "2025-07-02", None, "unknown", "2026-02-31")
+        reports = validate_export(self.root)
+        sample = reports[0]
+        reports = [
+            type(sample)(
+                {**sample.preview, "date_iso": value, "report_id": str(index), "page_id": str(index)},
+                sample.detail,
+                None,
+            )
+            for index, value in enumerate(date_values, start=1)
+        ]
+        old_published = self.s3.now.isoformat()
+        release = publish_release(self.s3, self.bucket, reports)
+        self.s3.now = datetime(2026, 12, 13, 19, 15, tzinfo=timezone.utc)
+        publish_release(self.s3, self.bucket, reports[:1])
+        self.assertEqual(self.client.get("/portfolio/previews").json()["latest_filing_date"], "2026-11-01")
+        activate_release(self.s3, self.bucket, release)
+
+        payload = self.client.get("/portfolio/previews").json()
+        self.assertEqual(payload["release"], release)
+        self.assertEqual(datetime.fromisoformat(payload["published_at"]).isoformat(), old_published)
+        self.assertEqual(payload["earliest_filing_date"], "2025-07-02")
+        self.assertEqual(payload["latest_filing_date"], "2026-11-01")
+        self.assertEqual(len(payload["reports"]), len(date_values))
 
     def test_export_rejects_ambiguous_ids_and_bad_pdf(self):
         index = self.root / "index.json"

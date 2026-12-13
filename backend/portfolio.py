@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from dataclasses import dataclass
+from datetime import date, datetime
 from functools import lru_cache
 import json
 import logging
@@ -30,6 +31,9 @@ class Catalog:
     reports: list[dict]
     by_route: dict[str, dict]
     links: dict[str, str]
+    published_at: datetime | None
+    earliest_filing_date: date | None
+    latest_filing_date: date | None
 
 
 @lru_cache(maxsize=1)
@@ -37,13 +41,14 @@ def _s3():
     return boto3.client("s3", config=Config(signature_version="s3v4"))
 
 
-def _load_json(bucket: str, key: str) -> dict:
+def _load_json(bucket: str, key: str) -> tuple[dict, datetime | None]:
     try:
-        with closing(_s3().get_object(Bucket=bucket, Key=key)["Body"]) as stream:
+        obj = _s3().get_object(Bucket=bucket, Key=key)
+        with closing(obj["Body"]) as stream:
             value = json.load(stream)
         if not isinstance(value, dict):
             raise ValueError("Expected a portfolio JSON object")
-        return value
+        return value, obj.get("LastModified")
     except (BotoCoreError, ClientError, ValueError):
         logger.exception("Unable to read portfolio object %s", key)
         raise HTTPException(503, "Portfolio data is temporarily unavailable") from None
@@ -53,7 +58,8 @@ def _load_json(bucket: str, key: str) -> dict:
 def _catalog(bucket: str, release: str) -> Catalog:
     prefix = schema.release_prefix(release)
     try:
-        reports = [schema.preview_fields(row) for row in _load_json(bucket, f"{prefix}/catalog.json")["reports"]]
+        document, published_at = _load_json(bucket, f"{prefix}/catalog.json")
+        reports = [schema.preview_fields(row) for row in document["reports"]]
         by_route = {schema.report_route(row["form_slug"], row["page_id"]): row for row in reports}
         links = {canonical_report_id(row["report_id"]): f"/{route}" for route, row in by_route.items()}
         if len(reports) != len(links):
@@ -61,11 +67,19 @@ def _catalog(bucket: str, release: str) -> Catalog:
     except (AttributeError, KeyError, TypeError, ValueError):
         logger.exception("Invalid portfolio catalog for release %s", release)
         raise HTTPException(503, "Portfolio data is temporarily unavailable") from None
-    return Catalog(reports, by_route, links)
+    filing_dates = []
+    for row in reports:
+        if row["date_iso"]:
+            try:
+                filing_dates.append(date.fromisoformat(row["date_iso"]))
+            except ValueError:
+                continue
+    return Catalog(reports, by_route, links, published_at, min(filing_dates, default=None), max(filing_dates, default=None))
 
 
 def _active_release(bucket: str) -> tuple[str, Catalog]:
-    release = _load_json(bucket, schema.CURRENT_KEY).get("release")
+    pointer, _ = _load_json(bucket, schema.CURRENT_KEY)
+    release = pointer.get("release")
     if not isinstance(release, str) or not schema.RELEASE_ID.fullmatch(release):
         logger.error("Invalid active portfolio release pointer")
         raise HTTPException(503, "Portfolio data is temporarily unavailable")
@@ -96,7 +110,7 @@ def _read_detail(form_slug: str, page_id: str) -> tuple[str, str, dict]:
     if preview is None:
         raise HTTPException(404, "Report not found")
     key = f"{schema.release_prefix(release)}/{route}"
-    detail = _load_json(bucket, f"{key}.json")
+    detail, _ = _load_json(bucket, f"{key}.json")
     try:
         return bucket, key, schema.report_fields(preview, detail["payload"], detail["has_pdf"])
     except (AttributeError, KeyError, TypeError, ValueError):
@@ -108,7 +122,13 @@ def _read_detail(form_slug: str, page_id: str) -> tuple[str, str, dict]:
 def previews(response: Response):
     release, catalog = _active_release(_bucket())
     response.headers["Cache-Control"] = "public, max-age=60"
-    return {"release": release, "reports": catalog.reports}
+    return {
+        "release": release,
+        "published_at": catalog.published_at,
+        "earliest_filing_date": catalog.earliest_filing_date,
+        "latest_filing_date": catalog.latest_filing_date,
+        "reports": catalog.reports,
+    }
 
 
 @router.get("/reports/{form_slug}/{page_id}", dependencies=[Depends(require_member)])

@@ -13,6 +13,44 @@ from .constants import _HEBREW_MONTHS, _HEB_MONTH_IDX, _REL_UNIT_MAP, _HEBREW_NU
 from .models import TimeFrame
 from .text_utils import _get_today, _normalize_text
 
+NUMERIC_DATE_NOTE = "tf:explicit_numeric_date"
+INVALID_DATE_NOTE = "tf:invalid_numeric_date"
+ENGLISH_PERIOD_NOTE = "tf:explicit_english_period"
+
+_NUMERIC_DAY = re.compile(
+    r"(?<!\d)(?:(?P<iso_year>\d{4})\s*-\s*(?P<iso_month>\d+)\s*-\s*(?P<iso_day>\d+)"
+    r"|(?P<day>\d{1,2})\s*(?P<sep>[./-])\s*(?P<month>\d{1,2})\s*(?P=sep)\s*(?P<year>\d{4}|\d{2}))(?!\d)"
+)
+_ENGLISH_PERIOD = re.compile(r"\b(?:last|past)\s+(?P<count>\d{1,3})\s+(?P<unit>days?|weeks?|months?|years?)\b", re.IGNORECASE)
+
+
+def _extract_numeric_days(
+    norm: str, today: dt.date,
+) -> Optional[Tuple[TimeFrame, List[str], Tuple[int, int]]]:
+    matches = list(_NUMERIC_DAY.finditer(norm))
+    if not matches:
+        return None
+    span = (matches[0].start(), matches[-1].end())
+    dates = []
+    for match in matches:
+        if match["iso_year"]:
+            if len(match["iso_month"]) > 2 or len(match["iso_day"]) > 2:
+                return TimeFrame(kind="none"), [INVALID_DATE_NOTE], span
+            year, month, day = (int(match[key]) for key in ("iso_year", "iso_month", "iso_day"))
+        else:
+            year, month, day = (int(match[key]) for key in ("year", "month", "day"))
+            if len(match["year"]) == 2:
+                year += 2000
+        try:
+            dates.append(dt.date(year, month, day))
+        except ValueError:
+            return TimeFrame(kind="none"), [INVALID_DATE_NOTE], span
+    start, end = min(dates), max(dates)
+    if len(matches) == 1 and re.search(r"\b(?:since|מאז)\s*$", norm[:span[0]], re.IGNORECASE):
+        end = max(start, today)
+    timeframe = TimeFrame(kind="absolute", start_date=start, end_date=end, raw=norm[span[0]:span[1]])
+    return timeframe, [NUMERIC_DATE_NOTE], span
+
 
 # Optional Hebrew single-letter prefix before terms (ב/ל/כ/ו/ה/מ/ש)
 _HEB_PREFIX = r"(?:[בלכוהמש]-?)?"
@@ -274,10 +312,11 @@ def _extract_season(norm: str) -> Optional[Tuple[TimeFrame, List[str], Tuple[int
     return tf, notes, m.span()
 
 def _absolute_date_spans(norm: str) -> List[Tuple[int, int]]:
-    """Coarse spans for absolute date fragments using dateparser (if available)."""
+    """Coarse date spans outside dates already recognized by the numeric parser."""
     spans: List[Tuple[int, int]] = []
     if _dp_search_dates is None:
         return spans
+    numeric_day_spans = [match.span() for match in _NUMERIC_DAY.finditer(norm)]
     pairs = _dp_search_dates(
         norm,
         languages=["he", "en"],
@@ -300,22 +339,24 @@ def _absolute_date_spans(norm: str) -> List[Tuple[int, int]]:
             )
             for m in re.finditer(frag_pat, norm):
                 spans.append(m.span())
-    return spans
+    return [
+        (start, end) for start, end in spans
+        if not any(start < date_end and end > date_start for date_start, date_end in numeric_day_spans)
+    ]
 
 
 def _absolute_number_token_spans(norm: str) -> List[Tuple[int, int]]:
     """Fine-grained spans for numeric tokens inside absolute date patterns.
-    Covers dd/mm/(yy)yy, dd.mm.(yy)yy, dd-mm-(yy)yy and month/year forms.
+    Covers ISO dates, day-first dates and month/year forms.
     """
-    spans: List[Tuple[int, int]] = []
-    p_dmy = re.compile(r"(?<!\d)(?P<d>\d{1,2})\s*[./-]\s*(?P<m>\d{1,2})\s*[./-]\s*(?P<y>\d{2,4})(?!\d)")
-    for m in p_dmy.finditer(norm):
-        spans.append(m.span("d"))
-        spans.append(m.span("m"))
-        spans.append(m.span("y"))
+    day_spans = [match.span() for match in _NUMERIC_DAY.finditer(norm)]
+    spans = list(day_spans)
+    spans.extend(match.span("count") for match in _ENGLISH_PERIOD.finditer(norm))
     p_my1 = re.compile(r"(?<!\d)(?P<m>\d{1,2})\s*[./-]\s*(?P<y>\d{2,4})(?!\s*[./-]\s*\d)")
     p_my2 = re.compile(r"(?<!\d)(?P<y>\d{2,4})\s*[./-]\s*(?P<m>\d{1,2})(?!\d)")
     for m in list(p_my1.finditer(norm)) + list(p_my2.finditer(norm)):
+        if any(m.start() < end and m.end() > start for start, end in day_spans):
+            continue
         spans.append(m.span("m"))
         spans.append(m.span("y"))
     return spans
@@ -325,7 +366,6 @@ def _extract_absolute_clean(norm: str) -> Optional[Tuple[TimeFrame, Tuple[int, i
     """
     Robust absolute date extractor recognizing:
       - Hebrew MonthName + Year (e.g., מרץ 2025, מרץ 2025 בלבד)
-      - Numeric dates (DMY): dd/mm/yyyy, dd.mm.yyyy, dd-mm-yy
       - Month/Year: mm/yyyy or yyyy-mm
       - Year only: 2025 or שנת 2025
 
@@ -343,7 +383,6 @@ def _extract_absolute_clean(norm: str) -> Optional[Tuple[TimeFrame, Tuple[int, i
         month_name_pattern = "|".join(map(re.escape, month_names))
 
         month_ranges: List[Tuple[dt.date, dt.date, Tuple[int, int]]] = []
-        day_points: List[Tuple[dt.date, Tuple[int, int]]] = []
         year_ranges: List[Tuple[int, Tuple[int, int]]] = []
         blocked_spans: List[Tuple[int, int]] = []
 
@@ -367,22 +406,6 @@ def _extract_absolute_clean(norm: str) -> Optional[Tuple[TimeFrame, Tuple[int, i
             end = (dt.date(y, mon + 1, 1) - dt.timedelta(days=1)) if mon < 12 else dt.date(y, 12, 31)
             sp = m.span()
             month_ranges.append((start, end, sp))
-            blocked_spans.append(sp)
-
-        # Full numeric dates DMY: dd/mm/yyyy etc.
-        p_dmy = re.compile(r"(?<!\d)(?P<d>\d{1,2})\s*[./-]\s*(?P<m>\d{1,2})\s*[./-]\s*(?P<y>\d{2,4})(?!\d)")
-        for m in p_dmy.finditer(text):
-            sp = m.span()
-            if any(overlaps(sp, b) for b in blocked_spans):
-                continue
-            d = int(m.group("d")); mon = int(m.group("m")); y = int(m.group("y"))
-            if y < 100:
-                y += 2000
-            try:
-                dt_val = dt.date(y, mon, d)
-            except ValueError:
-                continue
-            day_points.append((dt_val, sp))
             blocked_spans.append(sp)
 
         # Month/Year numeric: mm/yyyy or yyyy/mm
@@ -419,21 +442,6 @@ def _extract_absolute_clean(norm: str) -> Optional[Tuple[TimeFrame, Tuple[int, i
             smax = max(sp[1] for _, _, sp in month_ranges)
             tf = TimeFrame(kind="absolute", start_date=start, end_date=end, raw=text[smin:smax])
             return tf, (smin, smax)
-
-        # Multiple explicit days → covering range
-        if len(day_points) >= 2:
-            dates_sorted = sorted(d for d, _ in day_points)
-            start, end = dates_sorted[0], dates_sorted[-1]
-            smin = min(sp[0] for _, sp in day_points)
-            smax = max(sp[1] for _, sp in day_points)
-            tf = TimeFrame(kind="absolute", start_date=start, end_date=end, raw=text[smin:smax])
-            return tf, (smin, smax)
-
-        # Single day → day range
-        if len(day_points) == 1:
-            d0, sp = day_points[0]
-            tf = TimeFrame(kind="absolute", start_date=d0, end_date=d0, raw=text[sp[0]:sp[1]])
-            return tf, sp
 
         # Only years → full year or coverage across listed years
         if year_ranges:
@@ -504,6 +512,9 @@ def _quarter_to_dates(q: int, year: int) -> Tuple[dt.date, dt.date]:
 def _extract_timeframe_absolute(norm: str, today: Optional[dt.date] = None) -> Tuple[Optional[TimeFrame], List[str], Optional[Tuple[int, int]]]:
     """Absolute timeframe detection only (month/year, specific years, quarters)."""
     notes: List[str] = []
+    numeric = _extract_numeric_days(norm, today or _get_today())
+    if numeric:
+        return numeric
     abs_tf_result = _extract_absolute_clean(norm)
     if abs_tf_result is not None:
         abs_tf, abs_tf_span = abs_tf_result
@@ -699,6 +710,10 @@ def _extract_timeframe(text: str, today: Optional[dt.date] = None) -> Tuple[Time
     norm = _normalize_text(text)
     today = today or _get_today()
 
+    numeric = _extract_numeric_days(norm, today)
+    if numeric:
+        return numeric
+
     # 1) NEW: half-year / start-end / between-months / before-month-year / since-start-of-month / since / seasons (prefer specific constructs)
     adv = _extract_half_or_start_end(norm, today)
     if adv:
@@ -735,13 +750,10 @@ def _extract_timeframe(text: str, today: Optional[dt.date] = None) -> Tuple[Time
         tf, adv_notes, adv_span = adv_last_wd
         return tf, adv_notes, adv_span
 
-    # 1.5) An explicit year or full numeric date is a strong absolute signal —
+    # An explicit year is a strong absolute signal —
     # resolve it BEFORE relative patterns, otherwise 'בחודש דצמבר 2020' matches
     # the implied-one 'חודש' relative pattern and the year is never read.
-    has_abs_signal = bool(
-        re.search(r"(?:19|20)\d{2}", norm)
-        or re.search(r"\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{2,4}", norm)
-    )
+    has_abs_signal = bool(re.search(r"(?:19|20)\d{2}", norm))
     if has_abs_signal:
         q_abs = _extract_quarter_with_year(norm)
         if q_abs:
@@ -752,6 +764,12 @@ def _extract_timeframe(text: str, today: Optional[dt.date] = None) -> Tuple[Time
             abs_tf, abs_span = abs_first
             notes.append("tf:absolute_signal_first")
             return abs_tf, notes, abs_span
+
+    english_period = _ENGLISH_PERIOD.search(norm)
+    if english_period:
+        unit = english_period["unit"].lower().rstrip("s") + "s"
+        timeframe = TimeFrame(kind="relative", relative_value=int(english_period["count"]), relative_unit=unit, raw=english_period[0])
+        return timeframe, [ENGLISH_PERIOD_NOTE], english_period.span()
 
     # 2) Relative (existing + hours/phrasing tweaks)
     rel_tf, rel_notes, rel_span = _extract_timeframe_relative(norm, today)

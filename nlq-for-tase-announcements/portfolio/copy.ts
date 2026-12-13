@@ -1,6 +1,8 @@
 export const copy = {
   en: {
     heading: 'TASE filing summaries',
+    filingDateRange: 'Filing date range',
+    publishedDate: 'Archive published',
     ask: 'Search TASE filings',
     signInToSearch: 'Sign in to search TASE filings',
     back: 'Back to reports',
@@ -44,6 +46,8 @@ export const copy = {
   },
   he: {
     heading: 'סיכומי דיווחי הבורסה',
+    filingDateRange: 'טווח תאריכי הדיווחים',
+    publishedDate: 'פרסום הארכיון',
     ask: 'חיפוש בדיווחי הבורסה',
     signInToSearch: 'התחברות לחיפוש בדיווחי הבורסה',
     back: 'חזרה לדיווחים',

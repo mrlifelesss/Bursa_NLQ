@@ -7,6 +7,8 @@ from .text_utils import _normalize_text
 from .timeframes import _absolute_date_spans, _absolute_number_token_spans
 from .constants import _HEBREW_NUM_WORDS
 
+ADJACENT_REPORT_QUANTITY_NOTE = "qty:adjacent_to_report"
+
 
 def _extract_quantity(
     text: str,
@@ -20,37 +22,31 @@ def _extract_quantity(
     notes: List[str] = []
     norm = _normalize_text(text)
 
-    # 1) Number adjacent to a report phrase
-    if report_phrase_pattern is not None:
-        for m in report_phrase_pattern.finditer(norm):
-            try:
-                q = int(m.group(1))
-            except ValueError:
-                continue
-            if 1900 <= q <= 2099:
-                notes.append("qty:skip_year_like")
-                continue
-            notes.append("qty:adjacent_to_report")
-            return q, notes, m.span(1)
-
-    # 2) Block numbers part of timeframe/date fragments
+    # Block numbers that are part of timeframe/date fragments.
     tf_num_spans: List[Tuple[int, int]] = []
     tf_re = re.compile(r"(?:\bמ-?)?(?P<num>\d{1,3})\s*(?:־)?(?:ה)?(?P<unit>שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|רבעון|רבעונים|שנה|שנים)\s*(?:האחרון|האחרונה|האחרונים|האחרונות)?")
     for m in tf_re.finditer(norm):
         tf_num_spans.append(m.span("num"))
 
-    abs_spans = _absolute_date_spans(norm)
-    abs_token_spans = _absolute_number_token_spans(norm)
-    blocked_spans: List[Tuple[int, int]] = []
-    blocked_spans.extend(tf_num_spans)
-    blocked_spans.extend(abs_spans)
-    blocked_spans.extend(abs_token_spans)
-    if extra_blocked_spans:
-        blocked_spans.extend(extra_blocked_spans)
+    definite_date_spans = tf_num_spans + _absolute_number_token_spans(norm)
 
     def overlaps(i, j, a, b):
         return not (j <= a or b <= i)
 
+    # A number tied to a report phrase outweighs a fuzzy date match.
+    if report_phrase_pattern is not None:
+        for match in report_phrase_pattern.finditer(norm):
+            start, end = match.span(1)
+            if any(overlaps(start, end, a, b) for a, b in definite_date_spans):
+                continue
+            quantity = int(match.group(1))
+            if 1900 <= quantity <= 2099:
+                notes.append("qty:skip_year_like")
+                continue
+            notes.append(ADJACENT_REPORT_QUANTITY_NOTE)
+            return quantity, notes, (start, end)
+
+    blocked_spans = definite_date_spans + _absolute_date_spans(norm) + (extra_blocked_spans or [])
     for m in re.finditer(r"(?<!\d)(\d{1,4})(?!\d)", norm):
         i, j = m.span(1)
         if any(overlaps(i, j, a, b) for (a, b) in blocked_spans):

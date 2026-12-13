@@ -13,8 +13,14 @@ from .aliases import (
     _find_aliases_fuzzy,
 )
 from .reports import _postprocess_reports
-from .timeframes import _extract_timeframe, _relative_to_absolute
-from .quantity import _extract_quantity
+from .timeframes import (
+    ENGLISH_PERIOD_NOTE,
+    INVALID_DATE_NOTE,
+    NUMERIC_DATE_NOTE,
+    _extract_timeframe,
+    _relative_to_absolute,
+)
+from .quantity import ADJACENT_REPORT_QUANTITY_NOTE, _extract_quantity
 from .scoring import _calculate_coverage_confidence
 from . import constants as _C
 
@@ -147,6 +153,16 @@ def _synthesize_query_from_result(r: QueryParseResult) -> str:
     return " ".join(p for p in parts if p)
 
 
+def _preserve_explicit_filters(heur: QueryParseResult, result: QueryParseResult) -> None:
+    if NUMERIC_DATE_NOTE in heur.notes or ENGLISH_PERIOD_NOTE in heur.notes:
+        result.time_frame = heur.time_frame
+    if ADJACENT_REPORT_QUANTITY_NOTE in heur.notes:
+        result.quantity = heur.quantity
+    if heur.matched_company_aliases and "companies:fallback_fuzzy" not in heur.notes:
+        result.companies = heur.companies
+        result.matched_company_aliases = heur.matched_company_aliases
+
+
 def parse_nlq(
     text: str,
     company_aliases: Dict[str, List[str]],
@@ -210,12 +226,17 @@ def parse_nlq(
         tf_notes.append("tf:forced_absolute")
     res.time_frame = tf
     res.notes.extend(tf_notes)
+    if INVALID_DATE_NOTE in tf_notes:
+        res.error = "Invalid date: check the calendar date and use YYYY-MM-DD or DD/MM/YYYY."
+        return res
     if tf_span:
         all_found_spans.append(tf_span)
 
     # Quantity (prefer number tied to report phrase; ignore timeframe numbers)
-    rep_union = "|".join([re.escape(p) for p in sorted(rep_lookup.keys(), key=len, reverse=True)])
-    near_re = re.compile(rf"(?<!\d)(\d{{1,4}})(?!\d)\s+(?:{rep_union})", re.IGNORECASE) if rep_union else None
+    report_phrases = [re.escape(p) for p in sorted(rep_lookup.keys(), key=len, reverse=True)]
+    report_phrases.append(r"(?:latest\s+)?(?:reports?|filings?)\b")
+    report_phrase_union = "|".join(report_phrases)
+    near_re = re.compile(rf"(?<!\d)(\d{{1,4}})(?!\d)\s+(?:{report_phrase_union})", re.IGNORECASE)
     # Block numbers inside the detected timeframe span as well as report spans
     extra_blocks = list(rep_spans)
     if tf_span:
@@ -325,12 +346,14 @@ def parse_nlq(
                     + heur_res.notes
                     + [f"Reparsed synthesized sentence with heuristics: '{final_sentence}' (Option B)"]
                 )
+                _preserve_explicit_filters(res, heur_res)
                 return heur_res
             else:
                 # Fallback: keep LLM result if we cannot build a synthesized sentence
                 llm_result.notes = res.notes + llm_result.notes + ["LLM used; no synthesized sentence."]
                 llm_result.heuristics_understood_text = heuristics_sentence or None
                 llm_result.final_understood_text = None
+                _preserve_explicit_filters(res, llm_result)
                 return llm_result
 
     # Error heuristic for unintelligible queries (kept for completeness)
@@ -431,6 +454,7 @@ def parse_nlq_batch(
                         f"Reparsed synthesized sentence with heuristics: '{final_sentence}' (Option B, batch)"
                     ]
                 )
+                _preserve_explicit_filters(heuristics_only[i], heur_res)
                 heuristics_only[i] = heur_res
             else:
                 lr.heuristics_understood_text = heuristics_only[i].heuristics_understood_text
@@ -439,6 +463,7 @@ def parse_nlq_batch(
                 if getattr(lr, "error", None) is None and getattr(heuristics_only[i], "error", None):
                     lr.error = heuristics_only[i].error
                 lr.notes = heuristics_only[i].notes + lr.notes + ["LLM used; no synthesized sentence (batch)."]
+                _preserve_explicit_filters(heuristics_only[i], lr)
                 heuristics_only[i] = lr
 
     results = heuristics_only

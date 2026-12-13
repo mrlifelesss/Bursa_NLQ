@@ -9,7 +9,7 @@ const copy = {
     submit: 'Search',
     examples: 'Try an example',
     suggestions: 'Search suggestions',
-    queries: ['10 latest reports', 'Latest filings from טבע', 'Filings about דיבידנד'],
+    queries: ['10 latest reports', 'Teva filings in the last 30 days', 'Dividend announcements'],
   },
   he: {
     label: 'מה לחפש?',
