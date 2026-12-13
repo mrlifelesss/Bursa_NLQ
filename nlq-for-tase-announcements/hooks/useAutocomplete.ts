@@ -7,14 +7,11 @@ export const useAutocomplete = () => {
 
   const getSuggestions = useCallback(async (currentWord: string) => {
     const trimmed = currentWord.trim();
-
-    if (!trimmed) {
-      controllerRef.current?.abort();
-      setSuggestions([]);
-      return;
-    }
-
     controllerRef.current?.abort();
+    setSuggestions([]);
+
+    if (!trimmed) return;
+
     const controller = new AbortController();
     controllerRef.current = controller;
 

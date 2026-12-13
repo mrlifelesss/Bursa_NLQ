@@ -98,6 +98,8 @@ const ConfirmPage: React.FC<ConfirmPageProps> = ({ onNavigate, lang, t, email })
               name="confirmationCode"
               type="text"
               inputMode="numeric"
+              autoComplete="one-time-code"
+              dir="ltr"
               value={code}
               onChange={(e) => setCode(e.target.value)}
               placeholder={t.codePlaceholder}

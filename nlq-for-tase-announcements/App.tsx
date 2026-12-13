@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Header } from './components/Header';
 import MainAppPage from './pages/MainAppPage';
 import AboutPage from './pages/AboutPage';
@@ -19,17 +19,36 @@ import {
 
 export type { Page } from './routes';
 
+const languageKey = 'bursa-nlq-language';
+
+type BrowsePath = '/' | '/reports' | '/search';
+type BrowseOrigin = { path: BrowsePath; scrollY: number };
+
+function isBrowsePath(path: string): path is BrowsePath {
+  return path === '/' || path === '/reports' || path === '/search';
+}
+
+function readLanguage(): Language {
+  try {
+    return window.localStorage.getItem(languageKey) === 'en' ? 'en' : 'he';
+  } catch {
+    return 'he';
+  }
+}
+
 function readLocation() {
   return {
     path: legacyPath(window.location.hash) ?? window.location.pathname,
     returnTo: new URLSearchParams(window.location.search).get('returnTo'),
     email: window.history.state?.confirmationEmail as string | undefined,
+    scrollY: Number(window.history.state?.scrollY) || 0,
+    browseOrigin: window.history.state?.browseOrigin as BrowseOrigin | undefined,
   };
 }
 
 const App: React.FC = () => {
   const [location, setLocation] = useState(readLocation);
-  const [language, setLanguage] = useState<Language>('he');
+  const [language, setLanguage] = useState<Language>(readLanguage);
   const [authSession, setAuthSession] = useState(loadStoredSession);
   const { path, returnTo, email } = location;
   const page = pageAt(path);
@@ -37,16 +56,27 @@ const App: React.FC = () => {
   const t = locales[language];
   const hebrew = language === 'he';
 
-  const navigate = useCallback((url: string, { replace = false, email }: {
+  const navigate = useCallback((url: string, { replace = false, email, scrollY = 0 }: {
     replace?: boolean;
     email?: string;
+    scrollY?: number;
   } = {}) => {
-    window.history[replace ? 'replaceState' : 'pushState']({ confirmationEmail: email }, '', url);
+    const from = window.location.pathname;
+    const target = new URL(url, window.location.origin);
+    const opensReport = Boolean(reportAt(target.pathname));
+    const returnsToReport = Boolean(reportAt(target.searchParams.get('returnTo') ?? ''));
+    const currentScroll = window.scrollY;
+    const browseOrigin = opensReport && isBrowsePath(from)
+      ? { path: from, scrollY: currentScroll }
+      : opensReport || returnsToReport ? window.history.state?.browseOrigin : undefined;
+    if (!replace) window.history.replaceState({ ...window.history.state, scrollY: currentScroll }, '');
+    window.history[replace ? 'replaceState' : 'pushState']({ confirmationEmail: email, browseOrigin, scrollY }, '', url);
     setLocation(readLocation());
-    window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
     const onHistory = () => {
       const nextPath = legacyPath(window.location.hash);
       if (nextPath) {
@@ -60,13 +90,23 @@ const App: React.FC = () => {
     return () => {
       window.removeEventListener('popstate', onHistory);
       window.removeEventListener('hashchange', onHistory);
+      window.history.scrollRestoration = previousRestoration;
     };
   }, []);
 
   useEffect(() => {
     document.documentElement.lang = language;
     document.documentElement.dir = hebrew ? 'rtl' : 'ltr';
+    try {
+      window.localStorage.setItem(languageKey, language);
+    } catch {
+      // The selection stays active for this tab when browser storage is disabled.
+    }
   }, [language, hebrew]);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, location.scrollY);
+  }, [location]);
 
   const authUrl = (target: Page, destination = returnTo) =>
     destination ? `${pagePaths[target]}?returnTo=${encodeURIComponent(memberDestination(destination))}` : pagePaths[target];
@@ -78,6 +118,12 @@ const App: React.FC = () => {
   };
 
   const requireSignIn = () => navigate(authUrl('login', path));
+  const returnFromReport = () => {
+    const origin = location.browseOrigin;
+    const canReturn = origin && isBrowsePath(origin.path) && (origin.path !== '/search' || authSession);
+    if (canReturn) navigate(origin.path, { scrollY: origin.scrollY });
+    else navigate('/reports');
+  };
 
   const endSession = useCallback(() => {
     storeSession(null);
@@ -126,19 +172,24 @@ const App: React.FC = () => {
         isAuthenticated={Boolean(authSession)}
         onLogout={endSession}
       />
-      {page === 'landing' && (
-        <PortfolioPage
-          key={path}
-          lang={language}
-          report={report}
-          signedIn={Boolean(authSession)}
-          onSignIn={requireSignIn}
-          onNavigate={navigate}
-        />
+      <PortfolioPage
+        active={page === 'landing'}
+        lang={language}
+        report={report}
+        backPath={location.browseOrigin?.path === '/search' && authSession ? '/search' : '/reports'}
+        signedIn={Boolean(authSession)}
+        onSignIn={requireSignIn}
+        onNavigate={navigate}
+        onBackFromReport={returnFromReport}
+      />
+      {authSession && (
+        <div hidden={page !== 'product'}>
+          <MainAppPage key={authSession.email} lang={language} t={t} onOpenReport={navigate} />
+        </div>
       )}
-      {page === 'product' && (authSession ? <MainAppPage lang={language} t={t} /> : (
+      {page === 'product' && !authSession && (
         <main className="mx-auto max-w-2xl px-4 py-16 text-center">
-          <h1 className="text-3xl font-bold text-white">{t.main.title}</h1>
+          <h1 className="text-3xl font-bold text-white">{hebrew ? 'חיפוש בדיווחי הבורסה' : 'Search TASE filings'}</h1>
           <p className="mt-3 text-gray-300">
             {hebrew ? 'היכנסו כדי לחפש דיווחים בשפה חופשית.' : 'Sign in to search TASE filings in natural language.'}
           </p>
@@ -146,7 +197,7 @@ const App: React.FC = () => {
             {t.header.login}
           </button>
         </main>
-      ))}
+      )}
       {page === 'pricing' && (
         <main className="mx-auto max-w-2xl px-4 py-16 text-center">
           <h1 className="text-3xl font-bold text-white">{hebrew ? 'גישה לחברי האתר' : 'Member access'}</h1>

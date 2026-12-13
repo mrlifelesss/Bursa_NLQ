@@ -5,3 +5,8 @@
 body {
   font-family: Assistant, system-ui, sans-serif;
 }
+
+:where(a, button, input, select):focus-visible {
+  outline: 2px solid #67e8f9;
+  outline-offset: 3px;
+}

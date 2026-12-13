@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { Page } from '../routes';
 import type { Language, Translation } from '../i18n/locales';
+import { PasswordField } from '../components/PasswordField';
 import { signUpWithCognito } from '../services/authService';
 
 interface RegistrationPageProps {
@@ -16,7 +17,6 @@ export default function RegistrationPage({ onNavigate, lang, t }: RegistrationPa
   const fields = [
     { name: 'name', type: 'text', autoComplete: 'name', label: t.nameLabel },
     { name: 'email', type: 'email', autoComplete: 'email', label: t.emailLabel },
-    { name: 'password', type: 'password', autoComplete: 'new-password', label: t.passwordLabel },
   ];
 
   async function register(event: React.FormEvent<HTMLFormElement>) {
@@ -53,9 +53,10 @@ export default function RegistrationPage({ onNavigate, lang, t }: RegistrationPa
         {fields.map(({ name, type, autoComplete, label }) => (
           <label key={name} className="block text-sm text-gray-300">
             {label}
-            <input name={name} type={type} autoComplete={autoComplete} required className="mt-2 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-white" />
+            <input name={name} type={type} dir={type === 'email' ? 'ltr' : 'auto'} autoComplete={autoComplete} required className="mt-2 w-full rounded border border-gray-600 bg-gray-900 px-3 py-2 text-white" />
           </label>
         ))}
+        <PasswordField lang={lang} name="password" label={t.passwordLabel} autoComplete="new-password" required />
         <button disabled={submitting} className="w-full rounded bg-cyan-500 px-4 py-2 font-bold text-gray-950 disabled:opacity-60">
           {submitting ? t.submittingLabel : t.submitButton}
         </button>

@@ -1,81 +1,137 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useId, useState, type KeyboardEvent, type Ref } from 'react';
 import { useAutocomplete } from '../hooks/useAutocomplete';
+import type { Language } from '../i18n/locales';
 import { SearchIcon } from './Icons';
 
+const copy = {
+  en: {
+    label: 'Search query',
+    submit: 'Search',
+    examples: 'Try an example',
+    suggestions: 'Search suggestions',
+    queries: ['10 latest reports', 'Latest filings from טבע', 'Filings about דיבידנד'],
+  },
+  he: {
+    label: 'מה לחפש?',
+    submit: 'חיפוש',
+    examples: 'אפשר לנסות אחת מהדוגמאות',
+    suggestions: 'הצעות לחיפוש',
+    queries: ['10 הדיווחים האחרונים', 'הדיווחים האחרונים של טבע', 'דיווחים על חלוקת דיבידנד'],
+  },
+};
+
 interface SearchBarProps {
+  lang: Language;
+  query: string;
+  onQueryChange: (query: string) => void;
   onSearch: (query: string) => void;
+  inputRef: Ref<HTMLInputElement>;
 }
 
-export const SearchBar: React.FC<SearchBarProps> = ({ onSearch }) => {
-  const [query, setQuery] = useState<string>('');
-  const [isFocused, setIsFocused] = useState<boolean>(false);
+export function SearchBar({ lang, query, onQueryChange, onSearch, inputRef }: SearchBarProps) {
+  const t = copy[lang];
+  const inputId = useId();
+  const listId = useId();
   const { suggestions, getSuggestions } = useAutocomplete();
-  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const expanded = open && suggestions.length > 0;
 
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
-        setIsFocused(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+  function closePopup() {
+    setOpen(false);
+    setActive(-1);
+    void getSuggestions('');
+  }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newQuery = e.target.value;
-    setQuery(newQuery);
-    const words = newQuery.split(' ');
-    const currentWord = words[words.length - 1];
-    if (currentWord) {
-      getSuggestions(currentWord);
+  function accept(suggestion: string) {
+    onQueryChange(query.replace(/\S+$/, () => suggestion) + ' ');
+    closePopup();
+  }
+
+  function submit(text: string) {
+    closePopup();
+    onSearch(text);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      closePopup();
+    } else if (expanded && event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActive((index) => Math.min(index + 1, suggestions.length - 1));
+    } else if (expanded && event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive((index) => index < 0 ? suggestions.length - 1 : Math.max(index - 1, 0));
+    } else if (expanded && event.key === 'Enter' && suggestions[active]) {
+      event.preventDefault();
+      accept(suggestions[active]);
     }
-  };
-  
-  const handleSuggestionClick = (suggestion: string) => {
-    const words = query.split(' ');
-    words[words.length - 1] = suggestion;
-    setQuery(words.join(' ') + ' ');
-    setIsFocused(false);
-  };
-  
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSearch(query);
-    setIsFocused(false);
-  };
+  }
 
   return (
-    <div ref={searchContainerRef} className="relative w-full max-w-2xl">
-      <form onSubmit={handleSubmit} className="relative">
-        <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none">
-          <SearchIcon className="h-5 w-5 text-gray-500" />
+    <div className="w-full max-w-3xl">
+      <form role="search" onSubmit={(event) => { event.preventDefault(); submit(query); }}>
+        <label htmlFor={inputId} className="mb-2 block font-semibold text-white">{t.label}</label>
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="text"
+              role="combobox"
+              dir="auto"
+              autoComplete="off"
+              aria-autocomplete="list"
+              aria-expanded={expanded}
+              aria-controls={expanded ? listId : undefined}
+              aria-activedescendant={expanded && suggestions[active] ? `${listId}-${active}` : undefined}
+              value={query}
+              onBlur={closePopup}
+              onKeyDown={handleKeyDown}
+              onChange={(event) => {
+                const next = event.target.value;
+                onQueryChange(next);
+                setOpen(true);
+                setActive(-1);
+                void getSuggestions(next.match(/\S+$/)?.[0] ?? '');
+              }}
+              placeholder={t.queries[0]}
+              className="min-h-12 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2.5 text-white placeholder:text-gray-400"
+            />
+            {expanded && (
+              <ul id={listId} role="listbox" aria-label={t.suggestions} className="absolute inset-x-0 z-10 mt-1 max-h-60 overflow-y-auto rounded-lg border border-gray-600 bg-gray-800 shadow-lg">
+                {suggestions.map((suggestion, index) => (
+                  <li
+                    key={suggestion}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={index === active}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => accept(suggestion)}
+                    className={`cursor-pointer px-3 py-2.5 hover:bg-gray-700 ${index === active ? 'bg-gray-700' : ''}`}
+                  >
+                    <bdi>{suggestion}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button type="submit" className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-cyan-400 px-3 font-bold text-gray-950 hover:bg-cyan-300 sm:px-4">
+            <SearchIcon className="hidden h-4 w-4 sm:block" aria-hidden="true" />
+            {t.submit}
+          </button>
         </div>
-        <input
-          type="text"
-          value={query}
-          onChange={handleInputChange}
-          onFocus={() => setIsFocused(true)}
-          placeholder="לדוגמה: הצג לי חוזים חדשים של אלביט..."
-          className="w-full bg-gray-800 border-2 border-gray-700 text-gray-200 rounded-lg py-3 pr-11 pl-4 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-colors"
-          style={{ height: '48px' }} // Approx 8 words visible
-        />
       </form>
-      {isFocused && suggestions.length > 0 && (
-        <ul className="absolute z-10 w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-          {suggestions.map((suggestion, index) => (
-            <li
-              key={index}
-              onClick={() => handleSuggestionClick(suggestion)}
-              className="px-4 py-2 text-gray-300 hover:bg-gray-700 cursor-pointer"
-            >
-              {suggestion}
-            </li>
-          ))}
-        </ul>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-gray-300">{t.examples}</span>
+        {t.queries.map((example) => (
+          <button key={example} type="button" onClick={() => submit(example)} className="min-h-9 rounded-full border border-gray-600 px-3 py-1 text-sm text-gray-200 hover:border-cyan-300 hover:text-cyan-200">
+            <bdi>{example}</bdi>
+          </button>
+        ))}
+      </div>
     </div>
   );
-};
+}

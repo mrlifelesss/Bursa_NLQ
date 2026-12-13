@@ -27,10 +27,13 @@ type ReportDetail = Preview & {
 };
 type Props = {
   lang: Language;
+  active: boolean;
   report?: ReportRoute;
+  backPath: string;
   signedIn: boolean;
   onSignIn: () => void;
   onNavigate?: (path: string) => void;
+  onBackFromReport: () => void;
 };
 type Copy = (typeof copy)[Language];
 type Resource<T> = { data?: T; error?: unknown };
@@ -56,7 +59,9 @@ function usePortfolioData<T>(path: string, member = false, enabled = true) {
     apiFetch(path, { signal: controller.signal }, { member })
       .then((response) => response.json() as Promise<T>)
       .then((data) => { if (!controller.signal.aborted) setResult({ data }); })
-      .catch((error: unknown) => { if (!controller.signal.aborted) setResult({ error }); });
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setResult((previous) => previous.data ? previous : { error });
+      });
     return () => controller.abort();
   }, [enabled, member, path, request]);
 
@@ -92,41 +97,53 @@ function ErrorNotice({ message, retryLabel, retry }: { message: string; retryLab
   );
 }
 
-export default function PortfolioPage({ lang, report, signedIn, onSignIn, onNavigate }: Props) {
+export default function PortfolioPage({ lang, active, report, backPath, signedIn, onSignIn, onNavigate, onBackFromReport }: Props) {
   const t = copy[lang];
-  const { data, error, retry } = usePortfolioData<{ release: string; reports: Preview[] }>('/portfolio/previews');
+  const { data, error, retry } = usePortfolioData<{ release: string; reports: Preview[] }>('/portfolio/previews', false, active);
   const preview = report && data?.reports.find((item) =>
     item.form_slug === report.formSlug && item.page_id === report.pageId);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12" dir={lang === 'he' ? 'rtl' : 'ltr'}>
+    <main hidden={!active} className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
       {report ? (
-        <InternalLink path="/reports" navigate={onNavigate} className={linkClass}>{t.back}</InternalLink>
+        <InternalLink path={backPath} navigate={onBackFromReport} className={linkClass}>{backPath === '/search' ? t.backToSearch : t.back}</InternalLink>
       ) : (
         <header className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-3xl font-bold text-white sm:text-4xl">{t.heading}</h1>
-          <InternalLink path="/search" navigate={onNavigate} className={buttonClass}>{t.ask}</InternalLink>
+          <InternalLink path={signedIn ? '/search' : '/login?returnTo=%2Fsearch'} navigate={onNavigate} className={buttonClass}>
+            {signedIn ? t.ask : t.signInToSearch}
+          </InternalLink>
         </header>
       )}
-      {error ? (
+      {data && (
+        <div hidden={Boolean(report)}>
+          <ReportsList reports={data.reports} lang={lang} navigate={onNavigate} />
+        </div>
+      )}
+      {error && !data ? (
         <ErrorNotice message={t.loadError} retryLabel={t.retry} retry={retry} />
       ) : !data ? (
         <Loading text={t.loading} />
       ) : !report ? (
-        <ReportsList reports={data.reports} lang={lang} navigate={onNavigate} />
+        null
       ) : !preview ? (
         <p className={cardClass} role="status">{t.missing}</p>
       ) : (
         <>
           <article className={cardClass}>
-            <ReportHeading report={preview} titleTag="h1" hideTitle={Boolean(preview.title && preview.title === preview.tier1_one_liner)} />
-            <p className="mt-3 text-sm font-semibold text-cyan-300">{t.preview}</p>
-            {preview.tier1_one_liner ? <HebrewText>{preview.tier1_one_liner}</HebrewText> : <p>{t.noPreview}</p>}
+            <ReportHeading report={preview} titleTag="h1" />
+            {preview.tier1_one_liner && preview.tier1_one_liner !== reportTitle(preview) && (
+              <section className="mt-4">
+                <h2 className="text-sm font-semibold text-cyan-300">{t.preview}</h2>
+                <HebrewText>{preview.tier1_one_liner}</HebrewText>
+              </section>
+            )}
           </article>
           {signedIn ? (
             <MemberReport key={`${data.release}:${preview.form_slug}:${preview.page_id}`} report={preview} t={t} />
           ) : (
             <div className={cardClass}>
+              <p className="mb-3 text-gray-200">{t.lockedBenefits}</p>
               <button className={buttonClass} onClick={onSignIn}>{t.unlock}</button>
             </div>
           )}
@@ -175,11 +192,11 @@ function ReportsList({ reports, lang, navigate }: { reports: Preview[]; lang: La
   const number = new Intl.NumberFormat(lang);
 
   return (
-    <>
+    <div className="space-y-6">
       <section aria-label={t.filters} className={`${cardClass} grid gap-4 sm:grid-cols-2 lg:grid-cols-4`}>
         <label>
           {t.query}
-          <input className={inputClass} type="search" value={query} onChange={(event) => { setQuery(event.target.value); setVisible(pageSize); }} />
+          <input className={inputClass} type="search" dir="auto" value={query} onChange={(event) => { setQuery(event.target.value); setVisible(pageSize); }} />
         </label>
         <label>
           {t.company}
@@ -214,7 +231,7 @@ function ReportsList({ reports, lang, navigate }: { reports: Preview[]; lang: La
             <li key={`${item.form_slug}:${item.page_id}`}>
               <article className={`${cardClass} flex h-full flex-col`}>
                 <ReportHeading report={item} titleTag="h2" />
-                {item.tier1_one_liner && item.tier1_one_liner !== item.title && <HebrewText>{item.tier1_one_liner}</HebrewText>}
+                {item.tier1_one_liner && item.tier1_one_liner !== reportTitle(item) && <HebrewText>{item.tier1_one_liner}</HebrewText>}
                 <div className="mt-auto pt-3">
                   <InternalLink className={linkClass} path={reportPath(item.form_slug, item.page_id)} navigate={navigate}>
                     {t.open} <span className="sr-only">{item.company} {item.page_id}</span>
@@ -228,7 +245,7 @@ function ReportsList({ reports, lang, navigate }: { reports: Preview[]; lang: La
       {visible < filtered.length && (
         <button className={buttonClass} onClick={() => setVisible((count) => count + pageSize)}>{t.more}</button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -236,18 +253,23 @@ function HebrewText({ children }: { children: ReactNode }) {
   return <p className="mt-2 whitespace-pre-wrap text-start leading-7 text-gray-100" dir="rtl" lang="he">{children}</p>;
 }
 
-function ReportHeading({ report, titleTag: Heading, hideTitle = false }: { report: Preview; titleTag: 'h1' | 'h2'; hideTitle?: boolean }) {
+function reportTitle(report: Preview) {
+  return report.title || report.tier1_one_liner || report.company || report.report_id;
+}
+
+function ReportHeading({ report, titleTag: Heading }: { report: Preview; titleTag: 'h1' | 'h2' }) {
+  const title = reportTitle(report);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Heading className={`break-words font-bold text-white ${Heading === 'h1' ? 'text-2xl sm:text-3xl' : 'text-lg'}`} dir="auto" lang="he">{title}</Heading>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        {report.company && report.company !== title && <bdi className="break-words text-sm font-medium text-gray-200">{report.company}</bdi>}
         <bdi className="rounded bg-cyan-950 px-2 py-1 font-mono text-xs text-cyan-200">{report.form_type}</bdi>
-        <bdi className="font-mono text-xs text-gray-300">{report.report_id}</bdi>
+        <bdi dir="ltr" className="font-mono text-xs text-gray-300">{report.report_id}</bdi>
         {(report.date_display || report.date_iso) && (
           <time className={dateClass} dateTime={report.date_iso ?? undefined} dir="ltr">{report.date_display || report.date_iso}</time>
         )}
       </div>
-      <Heading className="mt-3 text-xl font-bold text-white" dir="auto" lang="he">{report.company || report.report_id}</Heading>
-      {report.title && !hideTitle && <HebrewText>{report.title}</HebrewText>}
     </>
   );
 }
@@ -263,15 +285,15 @@ function MemberReport({ report, t }: { report: Preview; t: Copy }) {
   const mayaUrl = `https://maya.tase.co.il/he/reports/companies/${encodeURIComponent(reportId)}`;
   return (
     <>
-      {tier2?.summary_text && <SummarySection label={t.summary}>{tier2.summary_text}</SummarySection>}
-      {tier2?.educational_narrative && <SummarySection label={t.context}>{tier2.educational_narrative}</SummarySection>}
-      {analysis && <SummarySection label={t.analysis}>{analysis}</SummarySection>}
-      {!tier2?.summary_text && !tier2?.educational_narrative && !analysis && <p className={cardClass}>{t.noDetail}</p>}
       <section className={cardClass}>
         <h2 className="mb-3 text-lg font-semibold text-white">{t.source}</h2>
         <a href={mayaUrl} className={linkClass} target="_blank" rel="noreferrer">{t.maya}</a>
         {data.has_pdf && <ReportPdf path={`${path}/pdf`} t={t} />}
       </section>
+      {tier2?.summary_text && <SummarySection label={t.summary}>{tier2.summary_text}</SummarySection>}
+      {tier2?.educational_narrative && <SummarySection label={t.context}>{tier2.educational_narrative}</SummarySection>}
+      {analysis && <SummarySection label={t.analysis}>{analysis}</SummarySection>}
+      {!tier2?.summary_text && !tier2?.educational_narrative && !analysis && <p className={cardClass}>{t.noDetail}</p>}
     </>
   );
 }

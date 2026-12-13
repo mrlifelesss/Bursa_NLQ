@@ -4,6 +4,8 @@ import {
   ConfirmSignUpCommand,
   ResendConfirmationCodeCommand,
   InitiateAuthCommand,
+  ForgotPasswordCommand,
+  ConfirmForgotPasswordCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
 
 const REGION = import.meta.env.VITE_COGNITO_REGION;
@@ -124,6 +126,24 @@ export async function resendConfirmationCode(email: string) {
   });
 
   return cognito.send(command);
+}
+
+export async function requestPasswordReset(email: string) {
+  const cognito = getClient();
+  await cognito.send(new ForgotPasswordCommand({
+    ClientId: CLIENT_ID!,
+    Username: email,
+  }));
+}
+
+export async function resetPassword(email: string, code: string, password: string) {
+  const cognito = getClient();
+  await cognito.send(new ConfirmForgotPasswordCommand({
+    ClientId: CLIENT_ID!,
+    Username: email,
+    ConfirmationCode: code,
+    Password: password,
+  }));
 }
 
 export interface SignInPayload {
