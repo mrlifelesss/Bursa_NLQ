@@ -1,5 +1,8 @@
 export const copy = {
   en: {
+    colours: { green: 'Green', yellow: 'Yellow', red: 'Red' },
+    unsure: 'uncertain',
+    mayaPdf: 'PDF on MAYA',
     heading: 'TASE filing summaries',
     filingDateRange: 'Filing date range',
     publishedDate: 'Archive published',
@@ -45,6 +48,9 @@ export const copy = {
     pdfTitle: 'PDF of the original filing',
   },
   he: {
+    colours: { green: 'ירוק', yellow: 'צהוב', red: 'אדום' },
+    unsure: 'סיווג לא ודאי',
+    mayaPdf: 'קובץ PDF במאיה',
     heading: 'סיכומי דיווחי הבורסה',
     filingDateRange: 'טווח תאריכי הדיווחים',
     publishedDate: 'פרסום הארכיון',
